@@ -64,12 +64,16 @@ Vercel Functions의 요청 본문 제한을 고려해 이미지는 최대 4MB까
 - `stock_movements`
 - `inventories`
 
-연결된 Supabase 프로젝트 URL은
-`https://beiiwykdmvqoovbetjnl.supabase.co`입니다.
+Supabase 연결 정보는 `.env`의 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`로
+설정합니다 (`.env.example` 참고).
+
+새 Supabase 프로젝트는 SQL Editor에서 `supabase/00_schema.sql`(스키마, RLS,
+Storage 버킷 포함)과 `supabase/01_master_data.sql`(카테고리/매장/상품)을
+순서대로 한 번 실행해 준비합니다. `04`~`07`번 파일은 1학기 변경 이력이며
+`00_schema.sql`에 모두 반영되어 있습니다.
 
 원본 영수증 이미지는 비공개 `receipt-images` Storage 버킷에 사용자별 경로로
-저장됩니다. 최초 한 번 Supabase SQL Editor에서
-`supabase/07_receipt_storage.sql`을 실행해야 합니다.
+저장됩니다.
 
 ## Vercel 배포
 
