@@ -8,6 +8,8 @@ export const isAllowedOrigin = (origin?: string) => {
 
   if (
     configuredOrigins.includes(origin) ||
+    origin === 'capacitor://localhost' ||
+    origin === 'https://localhost' ||
     origin === 'http://localhost:5173' ||
     origin === 'http://127.0.0.1:5173' ||
     origin === 'https://check-go-app.vercel.app'

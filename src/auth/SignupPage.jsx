@@ -1,3 +1,4 @@
+import { startOAuth, authRedirectUrl } from '../native/auth';
 import React, { useState } from 'react';
 import { User, Mail, Lock, ArrowLeft } from 'lucide-react';
 import { supabase } from '../supabaseClient'; 
@@ -26,7 +27,7 @@ const SignupPage = ({ setView, onSignupSuccess }) => {
           data: {
             full_name: name,
           },
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: authRedirectUrl(),
         },
       });
 
@@ -53,23 +54,8 @@ const SignupPage = ({ setView, onSignupSuccess }) => {
     setOauthProvider(provider);
 
     try {
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: window.location.origin,
-          skipBrowserRedirect: true,
-        },
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (!data?.url) {
-        throw new Error('OAuth 이동 URL을 받지 못했습니다. Supabase Provider 설정을 확인해주세요.');
-      }
-
-      window.location.assign(data.url);
+      await startOAuth(provider);
+      setOauthProvider('');
     } catch (error) {
       console.error(`${provider} 회원가입 오류:`, error);
       alert(`${provider} 회원가입 실패: ${error.message}`);

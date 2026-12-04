@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+
 const DEFAULT_RECEIPT_API_URL = '/api/receipt/upload';
 const MAX_RECEIPT_SIZE = 4 * 1024 * 1024;
 const MAX_SOURCE_SIZE = 12 * 1024 * 1024;
@@ -130,6 +132,11 @@ const compressReceiptImage = async (file) => {
 };
 
 export const uploadReceipt = async (file) => {
+  const apiUrl = (Capacitor.isNativePlatform() ? import.meta.env.VITE_NATIVE_RECEIPT_API_URL : '')
+    || import.meta.env.VITE_RECEIPT_API_URL || DEFAULT_RECEIPT_API_URL;
+  if (Capacitor.isNativePlatform() && !/^https:\/\//.test(apiUrl)) {
+    throw new Error('앱의 영수증 서버 연결이 아직 설정되지 않았습니다. 직접 입력으로 등록해주세요.');
+  }
   validateReceiptFile(file);
   const uploadFile = await compressReceiptImage(file);
 
@@ -141,7 +148,6 @@ export const uploadReceipt = async (file) => {
 
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const apiUrl = import.meta.env.VITE_RECEIPT_API_URL || DEFAULT_RECEIPT_API_URL;
 
   try {
     let response;

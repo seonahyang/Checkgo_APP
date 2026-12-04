@@ -21,18 +21,7 @@ const getCurrentUser = async () => {
   return data.user;
 };
 
-export const fetchWishlistPlaces = async () => {
-  const user = await getCurrentUser();
-
-  const { data, error } = await supabase
-    .from('places')
-    .select('id, name, place_type')
-    .eq('user_id', user.id)
-    .order('id', { ascending: true });
-
-  if (error) throw error;
-  return data || [];
-};
+export { fetchPlaces as fetchWishlistPlaces } from './placeService.js';
 
 export const fetchWishlistProducts = async () => {
   const { data, error } = await supabase

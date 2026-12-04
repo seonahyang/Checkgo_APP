@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { createClient } from '@supabase/supabase-js'
 
 // 값은 프로젝트 루트의 .env 파일에서 읽습니다 (.env.example 참고).
@@ -10,4 +11,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
   )
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: !Capacitor.isNativePlatform(),
+    flowType: Capacitor.isNativePlatform() ? 'pkce' : 'implicit',
+  },
+})

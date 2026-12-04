@@ -1,18 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Settings, Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee } from 'lucide-react';
 
-const ICON_MAP = {
-  Home:      { icon: <Home size={48} />,      smallIcon: <Home size={18} /> },
-  School:    { icon: <School size={48} />,    smallIcon: <School size={18} /> },
-  Briefcase: { icon: <Briefcase size={48} />, smallIcon: <Briefcase size={18} /> },
-  Building2: { icon: <Building2 size={48} />, smallIcon: <Building2 size={18} /> },
-  TreePine:  { icon: <TreePine size={48} />,  smallIcon: <TreePine size={18} /> },
-  Car:       { icon: <Car size={48} />,       smallIcon: <Car size={18} /> },
-  Heart:     { icon: <Heart size={48} />,     smallIcon: <Heart size={18} /> },
-  Star:      { icon: <Star size={48} />,      smallIcon: <Star size={18} /> },
-  Coffee:    { icon: <Coffee size={48} />,    smallIcon: <Coffee size={18} /> },
-};
-
 import { supabase } from './supabaseClient';
 
 import LoginPage from './auth/LoginPage';
@@ -26,41 +14,54 @@ import GroceryPage from './pages/GroceryPage';
 import EssentialsPage from './pages/DailySuppliesPage';
 import CosmeticsPage from './pages/CosmeticsPage';
 import LowStockPage from './LowStockPage';
+import LedgerPage from './pages/LedgerPage';
 import { consumeInventoryItem, deleteInventoryItems, fetchInventory, updateInventoryItem } from './services/inventoryService';
 import { addWishlistItem } from './services/wishlistService';
 
-import { PLACES as DEFAULT_PLACES } from './data/mockData';
+import { createPlace, fetchPlaces } from './services/placeService.js';
+
+const decoratePlace = (place) => {
+  let appearance = {};
+  try {
+    appearance = JSON.parse(localStorage.getItem(`checkgo:placeAppearance:${place.user_id}:${place.id}`)) || {};
+  } catch { /* Browser preferences are optional; DB places still load. */ }
+  const Icon = { Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }[appearance.iconKey]
+    || { home: Home, dorm: School, office: Briefcase }[place.place_type] || Building2;
+  const colors = ['bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500'];
+  const defaultColor = { home: 'bg-blue-500', dorm: 'bg-green-500', office: 'bg-violet-500' }[place.place_type]
+    || { 집: 'bg-blue-500', 기숙사: 'bg-green-500', 회사: 'bg-violet-500' }[place.name]
+    || 'bg-blue-500';
+  return { ...place, color: colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
+};
 
 
 
 // --- 메인 컴포넌트 ---
 export default function App() {
-  const [places, setPlaces] = useState(() => {
+  const [places, setPlaces] = useState([]);
+  const [authUserId, setAuthUserId] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [placesUserId, setPlacesUserId] = useState(null);
+  const [placesError, setPlacesError] = useState('');
+  const [placesReload, setPlacesReload] = useState(0);
+
+  const addPlace = async (input) => {
+    const expectedUser = currentUserIdRef.current;
+    const created = await createPlace(input);
+    if (!expectedUser || currentUserIdRef.current !== expectedUser) return;
     try {
-      const saved = localStorage.getItem('userPlaces');
-      const userPlaces = saved
-        ? JSON.parse(saved).map(p => ({ ...p, ...(ICON_MAP[p.iconKey] || ICON_MAP.Home) }))
-        : [];
-      return [...DEFAULT_PLACES, ...userPlaces];
+      localStorage.setItem(`checkgo:placeAppearance:${expectedUser}:${created.id}`, JSON.stringify({ iconKey: input.iconKey, color: input.color }));
+    } catch { /* A saved DB place must not fail because browser storage is full. */ }
+    setPlaces(prev => [...prev.filter(place => place.id !== created.id), decoratePlace(created)]);
+    try {
+      const rows = await fetchPlaces();
+      if (currentUserIdRef.current === expectedUser) {
+        setPlaces(rows.map(decoratePlace));
+        setPlacesError('');
+      }
     } catch {
-      return DEFAULT_PLACES;
+      if (currentUserIdRef.current === expectedUser) setPlacesError('장소는 저장됐지만 목록 갱신에 실패했습니다. 새로고침해주세요.');
     }
-  });
-
-  const addPlace = ({ name, iconKey, color }) => {
-    const newPlace = { id: Date.now(), name, iconKey, color, isShared: false };
-    const withIcons = { ...newPlace, ...(ICON_MAP[iconKey] || ICON_MAP.Home) };
-    setPlaces(prev => [...prev, withIcons]);
-    const saved = localStorage.getItem('userPlaces');
-    const existing = saved ? JSON.parse(saved) : [];
-    localStorage.setItem('userPlaces', JSON.stringify([...existing, newPlace]));
-  };
-
-  const deletePlace = (id) => {
-    setPlaces(prev => prev.filter(p => p.id !== id));
-    const saved = localStorage.getItem('userPlaces');
-    const existing = saved ? JSON.parse(saved) : [];
-    localStorage.setItem('userPlaces', JSON.stringify(existing.filter(p => p.id !== id)));
   };
 
   const [currentCategory, setCurrentCategory] = useState(() => {
@@ -77,26 +78,25 @@ export default function App() {
   const [wishlistRefreshKey, setWishlistRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const currentUserIdRef = useRef(null);
+  const consumingIds = useRef(new Set());
+  const [ledgerRefreshKey, setLedgerRefreshKey] = useState(0);
   const [view, setView] = useState(() => {
     const savedView = localStorage.getItem('currentView');
     return savedView ? savedView : 'login';
   });
-  const [selectedPlace, setSelectedPlace] = useState(() => {
-    const savedPlace = localStorage.getItem('selectedPlace');
-    return savedPlace ? JSON.parse(savedPlace) : null;
-  });
+  const [selectedPlace, setSelectedPlace] = useState(null);
 
   useEffect(() => {
     localStorage.setItem('currentView', view);
   }, [view]);
-  
+
   useEffect(() => {
-    if (selectedPlace) {
-      localStorage.setItem('selectedPlace', JSON.stringify(selectedPlace));
-    } else {
-      localStorage.removeItem('selectedPlace');
-    }
-  }, [selectedPlace]);
+    if (!authUserId || placesUserId !== authUserId) return;
+    const key = `checkgo:selectedPlace:${authUserId}`;
+    if (selectedPlace) localStorage.setItem(key, String(selectedPlace.id));
+    else localStorage.removeItem(key);
+  }, [selectedPlace, authUserId, placesUserId]);
+
   useEffect(() => {
     localStorage.setItem('currentCategory', currentCategory);
   }, [currentCategory]);
@@ -106,76 +106,58 @@ export default function App() {
   }, [isDarkMode]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      const sessionUserId = data.session?.user?.id || null;
-      const savedUserId = localStorage.getItem('authUserId');
-      const isStoredUserChanged = Boolean(sessionUserId && savedUserId && savedUserId !== sessionUserId);
-      currentUserIdRef.current = sessionUserId;
-
-      if (isStoredUserChanged) {
+    let active = true;
+    let eventSeen = false;
+    const acceptSession = (session) => {
+      if (!active) return;
+      const id = session?.user?.id || null;
+      if (currentUserIdRef.current !== id) {
+        currentUserIdRef.current = id;
+        setAuthUserId(id);
         setSelectedPlace(null);
+        setPlaces([]);
+        setPlacesUserId(null);
+        setPlacesError('');
         setInventory([]);
         setInventoryError('');
-        localStorage.removeItem('selectedPlace');
-        localStorage.setItem('currentView', 'place-select');
+        setIsSidePanelOpen(false);
+        setView(id ? 'place-select' : 'login');
+      } else if (!id) {
+        setView(previous => previous === 'signup' ? previous : 'login');
       }
-
-      if (sessionUserId) {
-        localStorage.setItem('authUserId', sessionUserId);
-      } else {
-        localStorage.removeItem('authUserId');
-      }
-
-      if (data.session && (view === 'login' || view === 'signup')) {
-        setView(!isStoredUserChanged && selectedPlace ? 'dashboard' : 'place-select');
-      } else if (!data.session && view !== 'login' && view !== 'signup') {
-        setSelectedPlace(null);
-        setInventory([]);
-        setInventoryError('');
-        localStorage.removeItem('selectedPlace');
-        setView('login');
-      }
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUserId = session?.user?.id || null;
-      const previousUserId = currentUserIdRef.current;
-      const isUserChanged = Boolean(previousUserId && nextUserId && previousUserId !== nextUserId);
-
-      if (isUserChanged) {
-        setSelectedPlace(null);
-        setInventory([]);
-        setInventoryError('');
-        localStorage.removeItem('selectedPlace');
-        localStorage.setItem('currentView', 'place-select');
-        setView('place-select');
-      }
-
-      currentUserIdRef.current = nextUserId;
-
-      if (nextUserId) {
-        localStorage.setItem('authUserId', nextUserId);
-      } else {
-        localStorage.removeItem('authUserId');
-      }
-
-      if (session && (view === 'login' || view === 'signup')) {
-        setView(!isUserChanged && selectedPlace ? 'dashboard' : 'place-select');
-      } else if (!session && view !== 'login' && view !== 'signup') {
-        setSelectedPlace(null);
-        setInventory([]);
-        setInventoryError('');
-        localStorage.removeItem('selectedPlace');
-        setView('login');
-      }
-    });
-
-  
-
-    return () => {
-      authListener.subscription.unsubscribe();
+      setAuthReady(true);
     };
-  }, [selectedPlace, view]);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      eventSeen = true;
+      acceptSession(session);
+    });
+    supabase.auth.getSession().then(({ data }) => {
+      if (!eventSeen) acceptSession(data.session);
+    }).catch(() => { if (!eventSeen) acceptSession(null); });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!authUserId) return;
+    let active = true;
+    fetchPlaces().then(rows => {
+      if (!active || currentUserIdRef.current !== authUserId) return;
+      const nextPlaces = rows.map(decoratePlace);
+      const savedId = localStorage.getItem(`checkgo:selectedPlace:${authUserId}`);
+      const restored = nextPlaces.find(place => String(place.id) === savedId) || null;
+      setPlaces(nextPlaces);
+      setPlacesUserId(authUserId);
+      setPlacesError('');
+      setSelectedPlace(restored);
+      if (restored) setView(previous => previous === 'place-select' ? 'dashboard' : previous);
+    }).catch(error => {
+      if (active && currentUserIdRef.current === authUserId) {
+        setPlacesError(error.message || '장소 목록을 불러오지 못했습니다.');
+        setPlacesUserId(authUserId);
+      }
+    });
+    return () => { active = false; };
+  }, [authUserId, placesReload]);
 
   const loadInventory = async (place = selectedPlace) => {
     try {
@@ -237,34 +219,36 @@ export default function App() {
     }
   };
 
-  const handleConsumeInventoryItem = async (item) => {
+  const handleConsumeInventoryItem = async (item, amount = 1) => {
+    if (consumingIds.current.has(item.id)) return;
+    consumingIds.current.add(item.id);
     try {
-      const nextInventory = await consumeInventoryItem({
-        item,
-        amount: 1,
-        selectedPlace,
-      });
-      setInventory(nextInventory);
-      alert('재고 1개를 소진했습니다.');
+      await consumeInventoryItem({ item, amount });
+      setLedgerRefreshKey(key => key + 1);
+      await loadInventory();
+      alert(`${amount}${item.unit || '개'} 사용을 기록했습니다.`);
     } catch (error) {
-      console.error('수량 소진 실패:', error);
-      alert(`수량 소진 중 오류가 발생했습니다.\n${error.message || ''}`);
+      alert(error.message || '사용 처리에 실패했습니다.');
+    } finally {
+      consumingIds.current.delete(item.id);
     }
   };
 
   useEffect(() => {
     const place = selectedPlace;
-
+    let active = true;
     Promise.resolve().then(async () => {
       try {
+        if (!active) return;
         setInventoryError('');
+        setInventory([]);
         const data = place ? await fetchInventory(place) : [];
-        setInventory(data);
+        if (active) setInventory(data);
       } catch (error) {
-        console.error('재고 불러오기 실패:', error);
-        setInventoryError(`재고 데이터를 불러오지 못했습니다. ${error.message || ''}`);
+        if (active) setInventoryError(`재고 데이터를 불러오지 못했습니다. ${error.message || ''}`);
       }
     });
+    return () => { active = false; };
   }, [selectedPlace]);
 
  //다크모드
@@ -283,6 +267,17 @@ export default function App() {
     setIsSidePanelOpen(false);
   };
 
+  useEffect(() => {
+    const onBack = () => {
+      if (isSidePanelOpen) setIsSidePanelOpen(false);
+      else if (view === 'signup') setView('login');
+      else if (view === 'dashboard') setView('place-select');
+      else if (!['login', 'place-select'].includes(view)) setView(selectedPlace ? 'dashboard' : 'place-select');
+    };
+    window.addEventListener('checkgo:back', onBack);
+    return () => window.removeEventListener('checkgo:back', onBack);
+  }, [view, selectedPlace, isSidePanelOpen]);
+
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
 
@@ -295,13 +290,14 @@ export default function App() {
     setInventory([]);
     setInventoryError('');
     setIsSidePanelOpen(false);
-    currentUserIdRef.current = null;
     localStorage.removeItem('selectedPlace');
     localStorage.removeItem('authUserId');
     localStorage.setItem('currentView', 'login');
     setView('login');
   };
 
+
+  if (!authReady) return <p role="status" className="p-8">로그인 정보를 확인하는 중입니다.</p>;
 
    if (view === 'login') {
      return <LoginPage setView={setView} />;
@@ -326,7 +322,9 @@ export default function App() {
         setView={setView}
         PLACES={places}
         addPlace={addPlace}
-        deletePlace={deletePlace}
+        loading={placesUserId !== authUserId}
+        error={placesError}
+        onRetry={() => setPlacesReload(value => value + 1)}
       />
     );
   }
@@ -345,7 +343,10 @@ export default function App() {
     searchQuery,
     setSearchQuery,
     currentCategory,
-    onInventoryCreated: loadInventory,
+    onInventoryCreated: async (place) => {
+      setLedgerRefreshKey(key => key + 1);
+      await loadInventory(place);
+    },
     onWishlistCreated: () => setWishlistRefreshKey(prev => prev + 1),
     onLogout: handleLogout
   };
@@ -355,6 +356,7 @@ export default function App() {
     return (
       <Layout {...layoutProps}>
         <DashboardPage 
+          refreshKey={ledgerRefreshKey}
           inventory={inventory}
           currentCategory={currentCategory}
           selectedPlace={selectedPlace} setView={setView} />
@@ -400,6 +402,10 @@ export default function App() {
         )}
       </Layout>
     );
+  }
+
+  if (view === 'ledger' || view === 'calendar') {
+    return <Layout {...layoutProps}><LedgerPage refreshKey={ledgerRefreshKey} calendar={view === 'calendar'} onChangeView={setView} /></Layout>;
   }
 
   if (view === 'wishlist') {

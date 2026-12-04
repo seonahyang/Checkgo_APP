@@ -1,8 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-  Plus, Users, ShoppingCart, X,
-  Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee,
-} from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Plus, ShoppingCart, X, Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee } from 'lucide-react';
 
 const ICON_OPTIONS = [
   { key: 'Home',      el: <Home size={28} /> },
@@ -21,150 +18,110 @@ const COLOR_OPTIONS = [
   'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500',
 ];
 
-export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, addPlace, deletePlace }) {
+const TYPES = [
+  ['home', '집'], ['dorm', '기숙사'], ['office', '회사'], ['other', '기타'], ['custom', '직접 입력'],
+];
+
+export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, addPlace, loading, error, onRetry }) {
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [selectedIcon, setSelectedIcon] = useState('Home');
   const [selectedColor, setSelectedColor] = useState('bg-blue-500');
-  const [contextMenu, setContextMenu] = useState(null); // { id, x, y }
-  const [longPressId, setLongPressId] = useState(null);
-  const longPressTimer = useRef(null);
+  const [type, setType] = useState('home');
+  const [customType, setCustomType] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const savingRef = useRef(false);
+  const dialogRef = useRef(null);
+  const addButtonRef = useRef(null);
 
   useEffect(() => {
-    const close = () => setContextMenu(null);
-    window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
-  }, []);
+    if (showModal) dialogRef.current?.showModal();
+    else dialogRef.current?.close();
+  }, [showModal]);
 
-  const handleContextMenu = (e, place) => {
-    if (place.id === 1) return;
-    e.preventDefault();
-    setContextMenu({ id: place.id, x: e.clientX, y: e.clientY });
-  };
-
-  const handleTouchStart = (e, place) => {
-    if (place.id === 1) return;
-    longPressTimer.current = setTimeout(() => {
-      setLongPressId(place.id);
-    }, 500);
-  };
-
-  const handleTouchEnd = () => {
-    clearTimeout(longPressTimer.current);
-  };
-
-  const handleAdd = () => {
-    if (!name.trim()) return;
-    addPlace({ name: name.trim(), iconKey: selectedIcon, color: selectedColor });
-    setName('');
-    setSelectedIcon('Home');
-    setSelectedColor('bg-blue-500');
+  const close = () => {
+    if (savingRef.current) return;
     setShowModal(false);
+    addButtonRef.current?.focus();
+  };
+  const handleAdd = async (event) => {
+    event.preventDefault();
+    if (savingRef.current) return;
+    setFormError('');
+    if (PLACES.some(place => place.name === name.trim())) {
+      setFormError('이미 같은 이름의 장소가 있습니다. 다른 이름을 입력해주세요.');
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await addPlace({ name, placeType: type === 'custom' ? customType : type, iconKey: selectedIcon, color: selectedColor });
+      setSelectedIcon('Home');
+      setSelectedColor('bg-blue-500');
+      setName('');
+      setType('home');
+      setCustomType('');
+      setShowModal(false);
+      addButtonRef.current?.focus();
+    } catch (failure) {
+      setFormError(failure.message || '장소를 저장하지 못했습니다.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center transition-colors bg-white text-gray-900 dark:bg-[#121212] dark:text-white px-6 py-12">
-      <h2 className="text-xl md:text-3xl font-bold mb-8 md:mb-14 tracking-tight text-center">관리를 시작할 장소를 선택하세요</h2>
+    <main className="min-h-screen flex flex-col items-center justify-center bg-white text-gray-900 dark:bg-[#121212] dark:text-white px-6 py-12">
+      <h1 className="text-xl md:text-3xl font-bold mb-8 md:mb-14 tracking-tight text-center">관리를 시작할 장소를 선택하세요</h1>
+      {loading && <p role="status" className="mb-6">장소를 불러오는 중입니다.</p>}
+      {error && <div role="alert" className="mb-6 p-4 rounded-xl bg-red-50 text-red-700 max-w-lg">{error}<button onClick={onRetry} className="block underline mt-2 min-h-11">목록 새로고침</button></div>}
+      {!loading && !error && PLACES.length === 0 && <p className="mb-6 text-gray-500">아직 등록된 장소가 없습니다. 첫 장소를 추가해주세요.</p>}
       <div className="grid grid-cols-3 md:flex md:flex-wrap gap-3 md:gap-10 justify-center w-full max-w-xs md:max-w-none">
-        {PLACES.map((place) => (
-          <div
-            key={place.id}
-            onClick={() => { if (longPressId === place.id) return; setSelectedPlace(place); setView('dashboard'); }}
-            onContextMenu={e => handleContextMenu(e, place)}
-            onTouchStart={e => handleTouchStart(e, place)}
-            onTouchEnd={handleTouchEnd}
-            className="group cursor-pointer text-center relative"
-          >
-            <div className={`w-full aspect-square md:w-40 md:h-40 rounded-2xl ${place.color} flex items-center justify-center text-white mb-3 md:mb-5 group-hover:ring-8 group-hover:ring-gray-100 dark:group-hover:ring-gray-800 transition-all transform group-hover:scale-105 shadow-2xl`}>
-              {place.icon}
-              {place.isShared && (
-                <div className="absolute -top-3 -right-3 bg-white dark:bg-[#1E1E1E] p-2 rounded-full shadow-lg border border-gray-100 dark:border-gray-700 text-blue-500">
-                  <Users size={18} />
-                </div>
-              )}
-            </div>
-            {longPressId === place.id && (
-              <button
-                onClick={e => { e.stopPropagation(); deletePlace(place.id); setLongPressId(null); }}
-                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow-md z-10"
-              >
-                <X size={12} />
-              </button>
-            )}
-            <p className="text-xs md:text-xl font-bold text-gray-400 group-hover:text-black dark:group-hover:text-white transition-colors">
-              {place.name}
-            </p>
-            {place.isShared && <p className="text-xs text-blue-500 mt-1 font-bold tracking-widest uppercase">Shared</p>}
-          </div>
+        {PLACES.map(place => (
+          <button key={place.id} onClick={() => { setSelectedPlace(place); setView('dashboard'); }}
+            className="group cursor-pointer text-center relative min-w-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-blue-500"
+            aria-label={`${place.name} 선택`}>
+            <span className={`w-full aspect-square md:w-40 md:h-40 rounded-2xl ${place.color || 'bg-blue-500'} flex items-center justify-center text-white mb-3 md:mb-5 group-hover:ring-8 group-hover:ring-gray-100 dark:group-hover:ring-gray-800 transition-all transform group-hover:scale-105 shadow-2xl`}>{place.icon}</span>
+            <span className="block text-xs md:text-xl font-bold text-gray-400 group-hover:text-black dark:group-hover:text-white transition-colors break-words">{place.name}</span>
+          </button>
         ))}
-        <div className="group cursor-pointer text-center" onClick={() => setShowModal(true)}>
-          <div className="w-full aspect-square md:w-40 md:h-40 rounded-2xl bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-300 mb-3 md:mb-5 group-hover:bg-gray-100 dark:group-hover:bg-gray-700 transition-all shadow-inner">
-            <Plus size={40} className="md:hidden" />
-            <Plus size={54} className="hidden md:block" />
-          </div>
-          <p className="text-xs md:text-xl font-bold text-gray-300">추가하기</p>
-        </div>
+        <button ref={addButtonRef} disabled={loading} onClick={() => { setFormError(''); setShowModal(true); }}
+          className="group cursor-pointer text-center min-w-0 rounded-2xl disabled:opacity-50" aria-label="장소 추가">
+          <span className="w-full aspect-square md:w-40 md:h-40 rounded-2xl bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-300 mb-3 md:mb-5 group-hover:bg-gray-100 dark:group-hover:bg-gray-700 transition-all shadow-inner"><Plus size={40} className="md:hidden" /><Plus size={54} className="hidden md:block" /></span>
+          <span className="text-xs md:text-xl font-bold text-gray-300">추가하기</span>
+        </button>
       </div>
-
-      <button
-        onClick={() => setView('wishlist')}
-        className="mt-12 md:mt-24 flex items-center gap-3 px-6 md:px-8 py-3 md:py-4 border-2 border-gray-100 dark:border-gray-800 rounded-full hover:bg-gray-50 dark:hover:bg-gray-800 transition-all shadow-sm font-bold text-gray-600 dark:text-gray-300 group text-sm md:text-base"
-      >
-        <ShoppingCart size={18} className="group-hover:scale-110 transition-transform md:hidden" />
-        <ShoppingCart size={22} className="group-hover:scale-110 transition-transform hidden md:block" />
-        <span>전체 위시리스트 바로가기</span>
+      <button onClick={() => setView('wishlist')} className="mt-12 md:mt-24 flex items-center gap-3 px-6 md:px-8 py-3 md:py-4 border-2 border-gray-100 dark:border-gray-800 rounded-full hover:bg-gray-50 dark:hover:bg-gray-800 transition-all shadow-sm font-bold text-gray-600 dark:text-gray-300 group text-sm md:text-base">
+        <ShoppingCart size={18} />전체 위시리스트 바로가기
       </button>
 
-      {/* 우클릭 컨텍스트 메뉴 */}
-      {contextMenu && (
-        <div
-          className="fixed z-50 bg-white dark:bg-[#1E1E1E] rounded-xl shadow-2xl border border-gray-100 dark:border-gray-700 py-1 min-w-[120px]"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={e => e.stopPropagation()}
-        >
-          <button
-            onClick={() => { deletePlace(contextMenu.id); setContextMenu(null); }}
-            className="w-full px-4 py-2.5 text-left text-sm font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2"
-          >
-            <X size={14} /> 삭제
-          </button>
-        </div>
-      )}
-
-      {/* 모바일 롱프레스 배경 딤 */}
-      {longPressId && (
-        <div className="fixed inset-0 z-40" onClick={() => setLongPressId(null)} />
-      )}
-
-      {/* 장소 추가 모달 */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4">
-          <div className="bg-white dark:bg-[#1E1E1E] rounded-2xl p-6 w-full max-w-sm shadow-2xl">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-bold">장소 추가</h3>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
-                <X size={22} />
-              </button>
-            </div>
-
-            <div className="mb-5">
-              <label className="block text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">장소 이름</label>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleAdd()}
-                placeholder="예: 할머니 댁"
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
+      <dialog ref={dialogRef} aria-labelledby="add-place-title" onCancel={event => { event.preventDefault(); close(); }}
+        className="m-auto w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1E1E1E] text-gray-900 dark:text-white p-6 shadow-2xl backdrop:bg-black/50">
+        <form onSubmit={handleAdd}>
+          <div className="flex items-center justify-between mb-6">
+            <h2 id="add-place-title" className="text-lg font-bold">장소 추가</h2>
+            <button type="button" disabled={saving} onClick={close} aria-label="닫기" className="min-h-11 min-w-11 flex items-center justify-center"><X size={22} /></button>
+          </div>
+          <label className="block text-sm font-bold text-gray-500 dark:text-gray-400 mb-2" htmlFor="place-name">장소 이름</label>
+          <input id="place-name" required maxLength={80} value={name} disabled={saving} onChange={event => setName(event.target.value)} placeholder="예: 할머니 댁"
+            className="w-full px-4 py-2.5 mb-5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label className="block text-sm font-bold text-gray-500 dark:text-gray-400 mb-2" htmlFor="place-type">장소 유형</label>
+          <select id="place-type" value={type} disabled={saving} onChange={event => setType(event.target.value)} className="w-full border rounded-xl p-3 mb-5 bg-white dark:bg-[#1E1E1E] text-base">
+            {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {type === 'custom' && <>
+            <label className="block text-sm font-bold text-gray-500 dark:text-gray-400 mb-2" htmlFor="place-custom-type">유형 직접 입력</label>
+            <input id="place-custom-type" required maxLength={40} disabled={saving} value={customType} onChange={event => setCustomType(event.target.value)} placeholder="예: 연구실"
+              className="w-full px-4 py-2.5 mb-5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-base font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </>}
             <div className="mb-5">
               <label className="block text-sm font-bold text-gray-500 dark:text-gray-400 mb-2">아이콘</label>
               <div className="grid grid-cols-5 gap-2">
                 {ICON_OPTIONS.map(({ key, el }) => (
                   <button
-                    key={key}
+                    type="button" disabled={saving} aria-label={`아이콘 ${key}`} aria-pressed={selectedIcon === key} key={key}
                     onClick={() => setSelectedIcon(key)}
                     className={`p-2.5 rounded-xl flex items-center justify-center transition-all ${
                       selectedIcon === key
@@ -183,7 +140,7 @@ export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, add
               <div className="flex flex-wrap gap-2">
                 {COLOR_OPTIONS.map(color => (
                   <button
-                    key={color}
+                    type="button" disabled={saving} aria-label={`색상 ${color}`} aria-pressed={selectedColor === color} key={color}
                     onClick={() => setSelectedColor(color)}
                     className={`w-9 h-9 rounded-full ${color} transition-all ${
                       selectedColor === color ? 'ring-4 ring-offset-2 ring-gray-400 scale-110' : 'hover:scale-105'
@@ -193,24 +150,13 @@ export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, add
               </div>
             </div>
 
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowModal(false)}
-                className="flex-1 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleAdd}
-                disabled={!name.trim()}
-                className="flex-1 py-2.5 rounded-xl bg-blue-500 text-white text-sm font-bold hover:bg-blue-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                추가
-              </button>
-            </div>
+          {formError && <p role="alert" className="text-sm text-red-600 mb-4">{formError}</p>}
+          <div className="flex gap-2">
+            <button type="button" disabled={saving} onClick={close} className="flex-1 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-bold text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors min-h-11">취소</button>
+            <button type="submit" disabled={saving || !name.trim() || (type === 'custom' && !customType.trim())} className="flex-1 py-2.5 rounded-xl bg-blue-500 text-white text-sm font-bold hover:bg-blue-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed min-h-11">{saving ? '저장 중…' : '추가'}</button>
           </div>
-        </div>
-      )}
-    </div>
+        </form>
+      </dialog>
+    </main>
   );
 }

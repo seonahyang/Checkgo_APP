@@ -1,7 +1,9 @@
+import ProductAnalysisDialog from './ProductAnalysisDialog.jsx';
 import React, { useState, useRef, useEffect } from "react";
 import { Minus, ShoppingCart, X, Trash2 } from 'lucide-react';
 
 export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onConsumeItem, onDeleteItems }) {
+  const [analysisItem, setAnalysisItem] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', brand: '', quantity: '', shop: '' });
   const [isSaving, setIsSaving] = useState(false);
@@ -9,6 +11,18 @@ export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onCo
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const headerCheckboxRef = useRef(null);
+  const usingRef = useRef(false);
+  const [usingId, setUsingId] = useState(null);
+
+  const handleUse = async (item) => {
+    if (usingRef.current) return;
+    const input = window.prompt(`사용할 수량 (${item.unit || '개'}) · 현재 재고 ${item.quantity}`, '1');
+    if (input === null) return;
+    usingRef.current = true;
+    setUsingId(item.id);
+    try { await onConsumeItem?.(item, Number(input)); }
+    finally { usingRef.current = false; setUsingId(null); }
+  };
 
   const isAllSelected = data.length > 0 && selectedIds.size === data.length;
   const isIndeterminate = selectedIds.size > 0 && selectedIds.size < data.length;
@@ -139,7 +153,7 @@ export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onCo
                   className="rounded-md border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer"
                 />
               </td>
-              <td className="p-4 md:p-5 pl-5 md:pl-5 font-black text-sm md:text-base">{item.name}</td>
+              <td className="p-4 md:p-5 pl-5 md:pl-5 font-black text-sm md:text-base"><button className="text-left min-h-11 hover:underline text-blue-600 dark:text-blue-400" aria-label={`${item.name} 상품 분석`} onClick={event => { event.stopPropagation(); setAnalysisItem(item); }}>{item.name}</button><p className="mt-1 text-xs font-normal text-gray-500">평균원가 {item.averageUnitCost == null ? '미확인' : `${item.averageUnitCost.toLocaleString('ko-KR', { maximumFractionDigits: 6 })}원/${item.unit}`}</p></td>
               <td className="hidden md:table-cell p-5 text-gray-500 dark:text-gray-400 font-medium">{item.date}</td>
               <td className="hidden md:table-cell p-5 text-gray-500 dark:text-gray-400 font-medium">{item.shop}</td>
               <td className="p-4 md:p-5 font-black text-base md:text-lg">{item.quantity}</td>
@@ -152,11 +166,12 @@ export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onCo
               <td className="p-4 md:p-5 pr-4 md:pr-8 text-right">
                 <div className="inline-flex items-center gap-1 md:gap-2">
                   <button
-                    onClick={(e) => { e.stopPropagation(); onConsumeItem?.(item); }}
+                    disabled={usingId !== null || item.quantity <= 0}
+                    onClick={(e) => { e.stopPropagation(); handleUse(item); }}
                     className="inline-flex items-center gap-1 md:gap-1.5 px-2 md:px-3 py-2 bg-gray-50 dark:bg-[#252525] text-gray-500 dark:text-gray-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30 dark:hover:text-red-300 rounded-xl text-[10px] font-black transition-all"
                   >
                     <Minus size={14} />
-                    소진
+                    {usingId === item.id ? '처리 중' : '사용'}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); onAddWishlist?.(item); }}
@@ -173,6 +188,7 @@ export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onCo
       </table>
 
       {/* 삭제 확인 팝업 */}
+      {analysisItem && <ProductAnalysisDialog key={analysisItem.productId} item={analysisItem} onClose={() => setAnalysisItem(null)} />}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 backdrop-blur-sm px-4">
           <div className="w-full max-w-sm bg-white dark:bg-[#181818] border border-gray-100 dark:border-[#2F2F2F] rounded-3xl shadow-2xl overflow-hidden">
@@ -224,7 +240,7 @@ export default function InventoryTable({ data, onAddWishlist, onUpdateItem, onCo
                 <EditInput label="상품명" value={editForm.name} onChange={(e) => handleEditChange('name', e.target.value)} placeholder="상품명" />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <EditInput label="현재 수량" type="number" min="0" value={editForm.quantity} onChange={(e) => handleEditChange('quantity', e.target.value)} placeholder="0" />
+                <div className="text-sm text-gray-500">현재 수량: {editForm.quantity}<p className="text-xs mt-2">수량은 구매 등록 또는 사용 버튼으로 변경하세요.</p></div>
                 <EditInput label="구매처" value={editForm.shop} onChange={(e) => handleEditChange('shop', e.target.value)} placeholder="예: 이마트" />
               </div>
               <div className="grid grid-cols-2 gap-4 pt-4">

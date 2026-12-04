@@ -83,6 +83,13 @@ export default function Layout({
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [view]);
 
+  const managePlaces = () => {
+    setIsPlaceDropdownOpen(false);
+    setIsMobileMenuOpen(false);
+    setIsSidePanelOpen(false);
+    setView('place-select');
+  };
+
   const handlePlaceSelect = (place) => {
     setSelectedPlace(place);
     setIsPlaceDropdownOpen(false);
@@ -113,7 +120,7 @@ export default function Layout({
   };
 
   return (
-    <div className={`flex h-screen transition-colors duration-200 bg-white text-gray-900 dark:bg-[#121212] dark:text-[#E3E3E3] ${isGrayscale ? 'grayscale' : ''}`}>
+    <div className={`app-shell flex h-screen transition-colors duration-200 bg-white text-gray-900 dark:bg-[#121212] dark:text-[#E3E3E3] ${isGrayscale ? 'grayscale' : ''}`}>
 
       {/* --- 왼쪽 메인 사이드바 (PC 전용) --- */}
       <aside className="hidden md:flex w-64 border-r border-gray-200 dark:border-[#2F2F2F] flex-col bg-[#FBFBFB] dark:bg-[#181818] transition-colors duration-200">
@@ -141,7 +148,7 @@ export default function Layout({
 
           {isPlaceDropdownOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setIsPlaceDropdownOpen(false)} />
+              <div data-native-back="30" className="fixed inset-0 z-10" onClick={() => setIsPlaceDropdownOpen(false)} />
               <div className="absolute left-4 right-4 top-full mt-1 z-20 bg-white dark:bg-[#252525] border border-gray-100 dark:border-[#333] rounded-2xl shadow-xl overflow-hidden">
                 {places.map(place => (
                   <button
@@ -154,6 +161,7 @@ export default function Layout({
                     {selectedPlace?.id === place.id && <Check size={14} className="text-blue-500 flex-shrink-0" />}
                   </button>
                 ))}
+                <button onClick={managePlaces} className="w-full px-4 py-3 text-left text-sm font-bold text-blue-600 border-t">＋ 장소 추가/관리</button>
               </div>
             </>
           )}
@@ -170,7 +178,8 @@ export default function Layout({
           <NavItem active={view === 'list' && currentCategory === '화장품'} onClick={() => navigateTo('list', '화장품')} icon={<Sparkles size={18}/>} label="화장품" />
 
           <div className="pt-6 pb-2 px-2 text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-[0.2em]">Account</div>
-          <NavItem active={view === 'calendar'} onClick={() => setView('calendar')} icon={<Calendar size={18}/>} label="가계부/캘린더" />
+          <NavItem active={view === 'ledger'} onClick={() => setView('ledger')} icon={<Calendar size={18}/>} label="가계부" />
+          <NavItem active={view === 'calendar'} onClick={() => setView('calendar')} icon={<Calendar size={18}/>} label="캘린더" />
 
           <div className="pt-2 space-y-1">
             <button onClick={() => setIsDarkMode(!isDarkMode)} className="flex items-center gap-3 w-full p-3 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all">
@@ -211,10 +220,10 @@ export default function Layout({
 
       {/* --- 모바일 드로어 메뉴 오버레이 --- */}
       {isMobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
+        <div className="safe-overlay md:hidden fixed inset-0 z-50 flex">
           {/* 배경 딤 */}
           <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            data-native-back="20" className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setIsMobileMenuOpen(false)}
           />
           {/* 드로어 패널 */}
@@ -250,6 +259,7 @@ export default function Layout({
                       {selectedPlace?.id === place.id && <Check size={14} className="text-blue-500 flex-shrink-0" />}
                     </button>
                   ))}
+                  <button onClick={managePlaces} className="w-full px-4 py-3 text-left text-sm font-bold text-blue-600 border-t">＋ 장소 추가/관리</button>
                 </div>
               )}
             </div>
@@ -264,7 +274,8 @@ export default function Layout({
               <NavItem active={view === 'list' && currentCategory === '생필품'} onClick={() => handleNavClick('list', '생필품')} icon={<Package size={18}/>} label="생필품" />
               <NavItem active={view === 'list' && currentCategory === '화장품'} onClick={() => handleNavClick('list', '화장품')} icon={<Sparkles size={18}/>} label="화장품" />
               <div className="pt-6 pb-2 px-2 text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-[0.2em]">Account</div>
-              <NavItem active={view === 'calendar'} onClick={() => handleNavClick('calendar')} icon={<Calendar size={18}/>} label="가계부/캘린더" />
+              <NavItem active={view === 'ledger'} onClick={() => handleNavClick('ledger')} icon={<Calendar size={18}/>} label="가계부" />
+              <NavItem active={view === 'calendar'} onClick={() => handleNavClick('calendar')} icon={<Calendar size={18}/>} label="캘린더" />
 
               <div className="pt-2 space-y-1">
                 <button onClick={() => { setIsDarkMode(!isDarkMode); }} className="flex items-center gap-3 w-full p-3 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all">
@@ -307,7 +318,7 @@ export default function Layout({
 
       {/* --- 메인 콘텐츠 영역 --- */}
       <main ref={mainRef} className="flex-1 overflow-y-auto flex flex-col bg-white dark:bg-[#121212] min-w-0">
-        <header className="h-14 flex items-center justify-between px-4 md:px-10 sticky top-0 bg-white/80 dark:bg-[#121212]/80 backdrop-blur-md z-10">
+        <header className="h-14 shrink-0 flex items-center justify-between px-4 md:px-10 sticky top-0 bg-white/80 dark:bg-[#121212]/80 backdrop-blur-md z-10">
 
           <div className="flex items-center gap-3 min-w-0">
             {/* 모바일: 햄버거 버튼 */}
@@ -346,7 +357,7 @@ export default function Layout({
         </header>
 
         {/* 콘텐츠 — 모바일은 하단 탭 바 높이만큼 pb 확보 */}
-        <div className="px-4 pt-4 pb-20 md:px-10 md:pt-8 md:pb-8 lg:px-14 lg:pt-10 max-w-7xl mx-auto w-full">
+        <div className="app-content px-4 pt-4 pb-20 md:px-10 md:pt-8 md:pb-8 lg:px-14 lg:pt-10 max-w-7xl mx-auto w-full">
           {children}
         </div>
       </main>
@@ -383,6 +394,7 @@ export default function Layout({
           active={view === 'wishlist'}
           onClick={() => setView('wishlist')}
         />
+        <BottomTabItem icon={<Calendar size={20} />} label="가계부" active={view === 'ledger' || view === 'calendar'} onClick={() => setView('ledger')} />
       </nav>
 
       <RegistrationPanel

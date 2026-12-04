@@ -1,0 +1,10 @@
+{
+  "appId": "com.checkgo.app",
+  "appName": "첵고",
+  "webDir": "dist",
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css" },
+    "Keyboard": { "resize": "native", "resizeOnFullScreen": true }
+  }
+}

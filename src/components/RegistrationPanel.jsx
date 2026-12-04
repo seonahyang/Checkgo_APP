@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Camera, Sparkles, ImagePlus, Trash2, Plus } from 'lucide-react';
 import { uploadReceipt } from '../receipt/receipt';
 import { createInventoryItems } from '../services/inventoryService';
+import { koreaDate } from '../services/ledgerMath.js';
 import {
   addNewProductWishlistItem,
   fetchWishlistPlaces,
@@ -17,13 +18,14 @@ export default function RegistrationPanel({
   onWishlistCreated,
 }) {
   const receiptInputRef = useRef(null);
+  const submittingRef = useRef(false);
   const videoRef = useRef(null);
   const cameraStreamRef = useRef(null);
   
   const [isScanning, setIsScanning] = useState(false); 
   const [isSubmitting, setIsSubmitting] = useState(false); 
   const [receiptFile, setReceiptFile] = useState(null);
-  const [autoRegister, setAutoRegister] = useState(true);
+  const [autoRegister, setAutoRegister] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const isWishlistMode = mode === 'wishlist';
@@ -39,7 +41,7 @@ export default function RegistrationPanel({
   
   const [commonData, setCommonData] = useState({
     shop: '',
-    purchasedAt: new Date().toISOString().split('T')[0],
+    purchasedAt: koreaDate(),
   });
 
   const [items, setItems] = useState([
@@ -56,7 +58,7 @@ export default function RegistrationPanel({
   ]);
 
   useEffect(() => {
-    if (!isOpen || !currentCategory) return;
+    if (!isOpen || !['식료품', '생필품', '화장품'].includes(currentCategory)) return;
     if (isWishlistMode) return;
 
     setItems(prevItems => prevItems.map(item => ({
@@ -73,7 +75,7 @@ export default function RegistrationPanel({
         const places = await fetchWishlistPlaces();
 
         const matchedSelectedPlace = places.find(place => (
-          place.place_type === selectedPlace?.id || place.name === selectedPlace?.name
+          String(place.id) === String(selectedPlace?.id)
         ));
 
         setWishlistPlaces(places);
@@ -147,7 +149,8 @@ export default function RegistrationPanel({
   const handleCameraClick = () => setIsCameraOpen(true);
 
   const processReceiptFile = async (file) => {
-    if (!file) return;
+    if (!file || submittingRef.current) return;
+    submittingRef.current = true;
 
     setIsScanning(true);
     setReceiptFile(null);
@@ -160,7 +163,7 @@ export default function RegistrationPanel({
 
       const nextCommonData = {
         shop: result.shop || '', 
-        purchasedAt: result.purchasedAt || new Date().toISOString().split('T')[0]
+        purchasedAt: result.purchasedAt || koreaDate()
       };
       setCommonData(nextCommonData);
 
@@ -173,7 +176,7 @@ export default function RegistrationPanel({
           quantity: item.quantity?.toString() || '1',
           unit: item.unit || '개',
           unitPrice: item.price?.toString() || '',
-          lineTotal: (item.lineTotal || ((item.quantity || 1) * (item.price || 0))).toString()
+          lineTotal: (item.lineTotal ?? (Math.round((item.quantity ?? 1) * (item.price ?? 0) * 100) / 100)).toString()
         }));
         setItems(formattedItems);
 
@@ -198,7 +201,7 @@ export default function RegistrationPanel({
         return;
       }
 
-      alert('영수증 분석 완료!');
+      alert('영수증 분석 완료! 품목과 금액을 확인·수정한 뒤 저장해주세요.');
     } catch (error) {
       console.error(analysisCompleted ? '자동 등록 실패:' : '영수증 분석 실패:', error);
       alert(
@@ -208,6 +211,7 @@ export default function RegistrationPanel({
             : '영수증 분석 중 오류가 발생했습니다.'),
       );
     } finally {
+      submittingRef.current = false;
       setIsScanning(false);
       setIsSubmitting(false);
     }
@@ -261,14 +265,14 @@ export default function RegistrationPanel({
       }
 
       if (field === 'unitPrice' && qty > 0) {
-        currentItem.lineTotal = (qty * unitPrice).toString();
+        currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
       }
 
       if (field === 'quantity' && qty > 0) {
         if (lineTotal > 0) {
           currentItem.unitPrice = Math.round(lineTotal / qty).toString();
         } else if (unitPrice > 0) {
-          currentItem.lineTotal = (qty * unitPrice).toString();
+          currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
         }
       }
 
@@ -292,7 +296,7 @@ export default function RegistrationPanel({
   const resetForm = () => {
     setCommonData({
       shop: '',
-      purchasedAt: new Date().toISOString().split('T')[0],
+      purchasedAt: koreaDate(),
     });
     setItems([
       { id: Date.now(), name: '', brand: '', category: '식료품', quantity: '', unit: '개', unitPrice: '', lineTotal: '' }
@@ -300,8 +304,9 @@ export default function RegistrationPanel({
     setReceiptFile(null);
   };
 
-  // 백엔드 담당자분의 훌륭한 저장 함수!
+  // OCR/직접 입력은 같은 구매 RPC 저장 경로를 사용합니다.
   const handleRegisterAll = async () => {
+    if (submittingRef.current) return;
     const hasEmptyName = items.some(item => !item.name.trim());
 
     if (hasEmptyName) {
@@ -309,6 +314,7 @@ export default function RegistrationPanel({
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -321,6 +327,7 @@ export default function RegistrationPanel({
       console.error('물품 등록 실패:', error);
       alert(`물품 등록 중 오류가 발생했습니다.\n${error.message || ''}`);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -357,6 +364,7 @@ export default function RegistrationPanel({
       console.error('위시리스트 추가 실패:', error);
       alert(`위시리스트 추가 중 오류가 발생했습니다.\n${error.message || ''}`);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -364,7 +372,7 @@ export default function RegistrationPanel({
   const grandTotal = items.reduce((sum, item) => sum + (Number(item.lineTotal) || 0), 0);
 
   return (
-    <div className={`fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+    <div className={`safe-overlay fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
       <div className="flex items-center justify-between p-8 pb-4 border-b border-gray-50 dark:border-[#2F2F2F] flex-shrink-0">
         <div>
@@ -375,7 +383,7 @@ export default function RegistrationPanel({
             {isWishlistMode ? 'New Wishlist Entry' : 'New Inventory Entry'}
           </p>
         </div>
-        <button onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-full transition-all active:scale-90">
+        <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-full transition-all active:scale-90">
           <X size={24} className="text-gray-400 hover:text-black dark:hover:text-white" />
         </button>
       </div>
@@ -504,7 +512,7 @@ export default function RegistrationPanel({
 
               <div className="grid grid-cols-2 gap-4 pb-2">
                 <InputGroup label="개당 가격(단가)" type="number" placeholder="₩ 0" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
-                <InputGroup label="해당 상품 총액" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
+                <InputGroup label="품목 결제금액 (할인 반영)" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
               </div>
             </div>
           ))}
@@ -520,7 +528,7 @@ export default function RegistrationPanel({
 
         <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
           <div className="flex justify-between items-end mb-6 px-2">
-            <span className="text-sm font-black text-gray-400">총 영수증 결제액</span>
+            <span className="text-sm font-black text-gray-400">품목 결제금액 합계</span>
             <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tracking-tighter">₩ {grandTotal.toLocaleString()}</span>
           </div>
 
@@ -541,7 +549,7 @@ export default function RegistrationPanel({
       </div>
 
       {isCameraOpen && (
-        <div className="fixed inset-0 z-[70] bg-black flex flex-col">
+        <div className="safe-overlay fixed inset-0 z-[70] bg-black flex flex-col">
           <div className="flex items-center justify-between px-5 py-4 text-white">
             <div>
               <p className="font-black">영수증 촬영</p>
@@ -551,7 +559,7 @@ export default function RegistrationPanel({
               type="button"
               onClick={() => setIsCameraOpen(false)}
               className="p-2 rounded-full bg-white/10 hover:bg-white/20"
-              aria-label="카메라 닫기"
+              data-native-back="70" aria-label="카메라 닫기"
             >
               <X size={24} />
             </button>

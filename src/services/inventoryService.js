@@ -1,4 +1,6 @@
 import { supabase } from '../supabaseClient';
+import { getOwnedPlace } from './placeService.js';
+import { koreaDate, moneyMinor, purchaseTimestamp, validateQuantity } from './ledgerMath.js';
 
 const CATEGORY_NAME_MAP = {
   '식료품': '식품',
@@ -23,72 +25,7 @@ const getCurrentUser = async () => {
   return data.user;
 };
 
-const getPlace = async ({ userId, selectedPlace, placeId }) => {
-  if (placeId && Number.isInteger(Number(placeId))) {
-    const { data, error } = await supabase
-      .from('places')
-      .select('id, name, place_type')
-      .eq('user_id', userId)
-      .eq('id', Number(placeId))
-      .maybeSingle();
-
-    if (error) throw error;
-    return data;
-  }
-
-  if (!selectedPlace?.id && !selectedPlace?.name) return null;
-
-  if (selectedPlace?.id) {
-    const { data, error } = await supabase
-      .from('places')
-      .select('id, name, place_type')
-      .eq('user_id', userId)
-      .eq('place_type', selectedPlace.id)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (data) return data;
-  }
-
-  if (selectedPlace?.name) {
-    const { data, error } = await supabase
-      .from('places')
-      .select('id, name, place_type')
-      .eq('user_id', userId)
-      .eq('name', selectedPlace.name)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (data) return data;
-  }
-
-  if (!selectedPlace) return null;
-
-  const { data: createdPlace, error: createError } = await supabase
-    .from('places')
-    .insert({
-      user_id: userId,
-      name: selectedPlace.name,
-      place_type: selectedPlace.id || null,
-    })
-    .select('id, name, place_type')
-    .single();
-
-  if (createError?.code === '23505') {
-    const { data, error } = await supabase
-      .from('places')
-      .select('id, name, place_type')
-      .eq('user_id', userId)
-      .eq('name', selectedPlace.name)
-      .single();
-
-    if (error) throw error;
-    return data;
-  }
-
-  if (createError) throw createError;
-  return createdPlace;
-};
+const getPlace = ({ selectedPlace, placeId }) => getOwnedPlace(placeId ?? selectedPlace?.id);
 
 const getLatestPurchaseByProductId = async ({ userId, productIds }) => {
   if (productIds.length === 0) return new Map();
@@ -140,7 +77,8 @@ const normalizeInventoryItem = ({ inventory, latestPurchase }) => {
     name: product.name || '',
     brand: product.brand || '',
     place: inventory.places?.place_type || inventory.place_id,
-    date: latestPurchase?.purchase_orders?.purchased_at?.slice(0, 10) || inventory.updated_at?.slice(0, 10) || '',
+    date: koreaDate(latestPurchase?.purchase_orders?.purchased_at || inventory.updated_at),
+    averageUnitCost: inventory.average_unit_cost == null ? null : Number(inventory.average_unit_cost),
     shop: latestPurchase?.purchase_orders?.stores?.name || '',
     quantity,
     price: unitPrice * quantity,
@@ -167,6 +105,7 @@ export const fetchInventory = async (selectedPlaceOrId) => {
       place_id,
       product_id,
       current_quantity,
+      average_unit_cost,
       updated_at,
       places (id, name, place_type),
       products (
@@ -239,10 +178,13 @@ const getOrCreateProduct = async (item) => {
     .from('products')
     .select('id, name, brand, unit')
     .eq('name', name)
-    .eq('category_id', category.id);
+    .eq('category_id', category.id)
+    .eq('unit', item.unit || '개');
 
   if (item.brand?.trim()) {
     query = query.eq('brand', item.brand.trim());
+  } else {
+    query = query.is('brand', null);
   }
 
   const { data: existing, error: readError } = await query.maybeSingle();
@@ -320,101 +262,53 @@ export const createInventoryItems = async ({
     throw new Error('선택한 장소를 Supabase places 테이블에서 찾지 못했습니다.');
   }
 
-  const store = await getOrCreateStore(commonData.shop?.trim());
-  const totalAmount = items.reduce((sum, item) => sum + (Number(item.lineTotal) || 0), 0);
-  const receiptImagePath = await uploadReceiptImage({
-    file: receiptFile,
-    userId: user.id,
-    purchasedAt: commonData.purchasedAt,
+  if (!items.length) throw new Error('구매 품목을 입력해주세요.');
+  purchaseTimestamp(commonData.purchasedAt); // validate before any upload/write
+  const normalized = items.map(item => {
+    if (!item.name?.trim()) throw new Error('상품 이름을 입력해주세요.');
+    const quantity = validateQuantity(item.quantity);
+    const minor = moneyMinor(item.lineTotal);
+    if (minor === null) throw new Error('각 품목의 실제 결제금액을 입력해주세요.');
+    return { item, quantity, minor };
   });
-
-  const { data: purchaseOrder, error: orderError } = await supabase
-    .from('purchase_orders')
-    .insert({
-      user_id: user.id,
-      place_id: place.id,
-      store_id: store?.id || null,
-      purchased_at: commonData.purchasedAt,
-      total_amount: totalAmount,
-      receipt_image_path: receiptImagePath,
-    })
-    .select('id')
-    .single();
-
-  if (orderError) {
-    await removeReceiptImage(receiptImagePath);
-    throw orderError;
-  }
-
-  for (const item of items) {
+  const totalMinor = normalized.reduce((sum, line) => sum + line.minor, 0);
+  if (!Number.isSafeInteger(totalMinor)) throw new Error('결제금액 범위를 초과했습니다.');
+  const store = await getOrCreateStore(commonData.shop?.trim());
+  const rpcItems = [];
+  for (const { item, quantity, minor } of normalized) {
     const product = await getOrCreateProduct(item);
-    const quantity = Number(item.quantity) || 0;
-    const unitPrice = Number(item.unitPrice) || 0;
-    const lineTotal = Number(item.lineTotal) || quantity * unitPrice;
-
-    const { data: purchaseOrderItem, error: itemError } = await supabase
-      .from('purchase_order_items')
-      .insert({
-        user_id: user.id,
-        purchase_order_id: purchaseOrder.id,
-        product_id: product.id,
-        quantity,
-        unit_price: unitPrice,
-        line_total: lineTotal,
-      })
-      .select('id')
-      .single();
-
-    if (itemError) throw itemError;
-
-    const { error: movementError } = await supabase
-      .from('stock_movements')
-      .insert({
-        user_id: user.id,
-        product_id: product.id,
-        place_id: place.id,
-        movement_type: 'IN',
-        quantity,
-        moved_at: commonData.purchasedAt,
-        purchase_order_item_id: purchaseOrderItem.id,
-        note: '상품 등록 입고',
-      });
-
-    if (movementError) throw movementError;
-
-    const { data: inventory } = await supabase
-      .from('inventories')
-      .select('id, current_quantity')
-      .eq('user_id', user.id)
-      .eq('place_id', place.id)
-      .eq('product_id', product.id)
-      .maybeSingle();
-
-    if (inventory) {
-      const { error: updateError } = await supabase
-        .from('inventories')
-        .update({
-          current_quantity: Number(inventory.current_quantity) + quantity,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', inventory.id);
-
-      if (updateError) throw updateError;
-    } else {
-      const { error: insertError } = await supabase
-        .from('inventories')
-        .insert({
-          user_id: user.id,
-          place_id: place.id,
-          product_id: product.id,
-          current_quantity: quantity,
-        });
-
-      if (insertError) throw insertError;
-    }
+    rpcItems.push({ product_id: product.id, quantity, line_total: minor / 100 });
   }
+  const receiptImagePath = await uploadReceiptImage({
+    file: receiptFile, userId: user.id, purchasedAt: commonData.purchasedAt,
+  });
+  const { data, error } = await supabase.rpc('checkgo_record_purchase', {
+    p_place_id: place.id,
+    p_purchased_at: purchaseTimestamp(commonData.purchasedAt),
+    p_total_amount: totalMinor / 100,
+    p_items: rpcItems,
+    p_store_id: store?.id || null,
+    p_receipt_image_path: receiptImagePath,
+  });
+  if (error) {
+    // Only a definite PostgreSQL rejection guarantees rollback. A lost response
+    // may follow a committed transaction, so do not delete its receipt/retry it.
+    if (/^[0-9A-Z]{5}$/.test(error.code || '')) await removeReceiptImage(receiptImagePath);
+    throw rpcError(error);
+  }
+  // Refresh is the caller's responsibility: a read failure is not a failed write.
+  return data;
+};
 
-  return fetchInventory(selectedPlace);
+const rpcError = (error) => {
+  const message = error.message || '';
+  if (message.includes('Opening cost')) return new Error('기존 재고의 평균원가가 미확인입니다. 원가를 확인한 뒤 다시 진행해주세요.');
+  if (message.includes('Insufficient')) return new Error('현재 재고보다 많은 수량을 사용할 수 없습니다.');
+  if (message.includes('Backdated')) return new Error('이 상품의 더 늦은 입출고 내역이 있습니다. 과거 날짜 등록은 원가 재계산이 필요합니다.');
+  if (!/^[0-9A-Z]{5}$/.test(error.code || '')) {
+    return new Error('저장 결과를 확인하지 못했습니다. 중복 등록을 막기 위해 재시도 전에 가계부와 재고를 확인해주세요.');
+  }
+  return new Error(message);
 };
 
 export const updateInventoryItem = async ({ item, updates, selectedPlace }) => {
@@ -429,16 +323,9 @@ export const updateInventoryItem = async ({ item, updates, selectedPlace }) => {
     throw new Error('수량은 0 이상으로 입력해주세요.');
   }
 
-  const { error: inventoryError } = await supabase
-    .from('inventories')
-    .update({
-      current_quantity: quantity,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', item.id)
-    .eq('user_id', user.id);
-
-  if (inventoryError) throw inventoryError;
+  if (quantity !== Number(item.quantity)) {
+    throw new Error('수량은 구매 등록 또는 사용 처리로 변경해주세요.');
+  }
 
   const { error: productError } = await supabase
     .from('products')
@@ -470,9 +357,17 @@ export const updateInventoryItem = async ({ item, updates, selectedPlace }) => {
 export const deleteInventoryItems = async ({ itemIds, selectedPlace }) => {
   const user = await getCurrentUser();
 
+  const { data: existing, error: readError } = await supabase.from('inventories')
+    .select('id, current_quantity').in('id', itemIds).eq('user_id', user.id);
+  if (readError) throw readError;
+  if (existing.some(row => Number(row.current_quantity) !== 0)) {
+    throw new Error('재고가 남은 항목은 삭제할 수 없습니다. 사용 처리로 이력을 먼저 기록해주세요.');
+  }
+
   const { error } = await supabase
     .from('inventories')
     .delete()
+    .eq('current_quantity', 0)
     .in('id', itemIds)
     .eq('user_id', user.id);
 
@@ -481,56 +376,16 @@ export const deleteInventoryItems = async ({ itemIds, selectedPlace }) => {
   return fetchInventory(selectedPlace);
 };
 
-export const consumeInventoryItem = async ({ item, amount = 1, selectedPlace }) => {
-  const user = await getCurrentUser();
-  const consumeAmount = Number(amount) || 1;
-
-  if (consumeAmount <= 0) {
-    throw new Error('소진 수량은 1 이상이어야 합니다.');
-  }
-
-  const { data: inventory, error: readError } = await supabase
-    .from('inventories')
-    .select('id, current_quantity, product_id, place_id')
-    .eq('id', item.id)
-    .eq('user_id', user.id)
-    .single();
-
-  if (readError) throw readError;
-
-  const currentQuantity = Number(inventory.current_quantity) || 0;
-  const nextQuantity = Math.max(currentQuantity - consumeAmount, 0);
-  const actualConsumed = currentQuantity - nextQuantity;
-
-  if (actualConsumed <= 0) {
-    throw new Error('이미 재고가 0입니다.');
-  }
-
-  const { error: movementError } = await supabase
-    .from('stock_movements')
-    .insert({
-      user_id: user.id,
-      product_id: inventory.product_id,
-      place_id: inventory.place_id,
-      movement_type: 'OUT',
-      quantity: actualConsumed,
-      moved_at: new Date().toISOString(),
-      purchase_order_item_id: item.latestPurchaseOrderItemId || null,
-      note: '수량 소진',
-    });
-
-  if (movementError) throw movementError;
-
-  const { error: updateError } = await supabase
-    .from('inventories')
-    .update({
-      current_quantity: nextQuantity,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', inventory.id)
-    .eq('user_id', user.id);
-
-  if (updateError) throw updateError;
-
-  return fetchInventory(selectedPlace);
+export const consumeInventoryItem = async ({ item, amount = 1 }) => {
+  await getCurrentUser();
+  const quantity = validateQuantity(amount);
+  if (quantity > Number(item.quantity)) throw new Error('현재 재고보다 많은 수량을 사용할 수 없습니다.');
+  const { data, error } = await supabase.rpc('checkgo_consume_inventory', {
+    p_inventory_id: item.id,
+    p_quantity: quantity,
+    p_moved_at: new Date().toISOString(),
+    p_note: '사용 처리',
+  });
+  if (error) throw rpcError(error);
+  return data;
 };
