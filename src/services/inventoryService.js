@@ -170,9 +170,34 @@ const getCategory = async (categoryName) => {
   return data;
 };
 
-const getOrCreateProduct = async (item) => {
+// 내 재고에 같은 이름·카테고리의 품목이 있으면 브랜드·단위가 달라도 그 품목을 재사용한다.
+// (같은 장소의 품목 우선) products는 모든 사용자가 공유하므로 남의 품목에는 이름만으로 합치지 않는다.
+const findOwnedProduct = async ({ userId, placeId, name, categoryId }) => {
+  const { data, error } = await supabase
+    .from('inventories')
+    .select('place_id, products!inner (id, name, brand, unit)')
+    .eq('user_id', userId)
+    .eq('products.name', name)
+    .eq('products.category_id', categoryId)
+    .order('updated_at', { ascending: false });
+
+  if (error) throw error;
+  const match = data.find((row) => row.place_id === placeId) || data[0];
+  return match?.products || null;
+};
+
+const getOrCreateProduct = async (item, { userId, placeId, cache }) => {
   const category = await getCategory(item.category);
   const name = item.name.trim();
+  const key = `${category.id}:${name}`;
+  // 한 번에 같은 품목을 두 줄 입력한 경우에도 하나로 합친다.
+  if (cache.has(key)) return cache.get(key);
+
+  const owned = await findOwnedProduct({ userId, placeId, name, categoryId: category.id });
+  if (owned) {
+    cache.set(key, owned);
+    return owned;
+  }
 
   let query = supabase
     .from('products')
@@ -190,7 +215,10 @@ const getOrCreateProduct = async (item) => {
   const { data: existing, error: readError } = await query.maybeSingle();
 
   if (readError) throw readError;
-  if (existing) return existing;
+  if (existing) {
+    cache.set(key, existing);
+    return existing;
+  }
 
   const { data, error } = await supabase
     .from('products')
@@ -205,6 +233,7 @@ const getOrCreateProduct = async (item) => {
     .single();
 
   if (error) throw error;
+  cache.set(key, data);
   return data;
 };
 
@@ -275,8 +304,9 @@ export const createInventoryItems = async ({
   if (!Number.isSafeInteger(totalMinor)) throw new Error('결제금액 범위를 초과했습니다.');
   const store = await getOrCreateStore(commonData.shop?.trim());
   const rpcItems = [];
+  const cache = new Map();
   for (const { item, quantity, minor } of normalized) {
-    const product = await getOrCreateProduct(item);
+    const product = await getOrCreateProduct(item, { userId: user.id, placeId: place.id, cache });
     rpcItems.push({ product_id: product.id, quantity, line_total: minor / 100 });
   }
   const receiptImagePath = await uploadReceiptImage({
