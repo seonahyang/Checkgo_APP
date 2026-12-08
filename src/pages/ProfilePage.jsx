@@ -1,10 +1,12 @@
+import { Avatar } from '../components/ui';
+import { showToast } from '../components/toast.js';
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, ArrowLeft, User, Mail, PenLine } from 'lucide-react';
+import { Camera, User, Mail, PenLine } from 'lucide-react';
 
 // 🚨 중요: supabaseClient 파일 경로가 맞는지 꼭 확인해줘! (예: '../supabaseClient' 또는 './supabaseClient')
 import { supabase } from '../supabaseClient'; 
 
-export default function ProfilePage({ setView }) {
+export default function ProfilePage() {
   const [profileImage, setProfileImage] = useState(null); 
   const [imageFile, setImageFile] = useState(null); 
   const [nickname, setNickname] = useState(''); 
@@ -106,7 +108,7 @@ export default function ProfilePage({ setView }) {
 
       if (updateError) throw updateError;
 
-      alert('프로필 수정 완료 🎉');
+      showToast('프로필을 저장했어요');
       setImageFile(null); // 저장 성공했으니 파일 보관함 비우기
 
     } catch (error) {
@@ -119,19 +121,11 @@ export default function ProfilePage({ setView }) {
 
   // --- 3. UI 렌더링 ---
   return (
-    <div className="max-w-2xl mx-auto p-8">
+    <div className="max-w-2xl mx-auto pt-1">
       
-      {/* 뒤로가기 버튼 */}
-      <button 
-        onClick={() => setView('dashboard')}
-        className="mb-8 flex items-center gap-2 text-sm text-gray-500 hover:text-black dark:hover:text-white transition-colors font-bold"
-      >
-        <ArrowLeft size={20}/> 대시보드로 돌아가기
-      </button>
-
-      <h1 className="text-3xl font-black tracking-tight mb-8 text-gray-900 dark:text-white">프로필 설정</h1>
+      <h1 className="text-[22px] font-extrabold tracking-tight mb-4">프로필 설정</h1>
       
-      <div className="space-y-8 bg-white dark:bg-[#1E1E1E] p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-xl shadow-gray-100/20 dark:shadow-none">
+      <div className="space-y-8 bg-white dark:bg-[#1E1E1E] p-5 rounded-[20px] border border-gray-100 dark:border-gray-800 shadow-xl shadow-gray-100/20 dark:shadow-none">
 
         {/* 프로필 이미지 섹션 */}
         <div className="flex flex-col items-center justify-center gap-4">
@@ -149,7 +143,7 @@ export default function ProfilePage({ setView }) {
               {profileImage ? (
                 <img src={profileImage} alt="프로필" className="w-full h-full object-cover" />
               ) : (
-                <User size={40} className="text-gray-300 dark:text-gray-600"/>
+                <Avatar className="w-full h-full" />
               )}
             </div>
             
@@ -216,7 +210,7 @@ export default function ProfilePage({ setView }) {
           <button 
             onClick={handleSave}
             disabled={isLoading}
-            className="w-full py-4 bg-black dark:bg-white dark:text-black text-white rounded-xl font-black hover:bg-gray-900 dark:hover:bg-gray-200 transition-all shadow-lg shadow-black/20 uppercase tracking-widest text-sm disabled:opacity-50"
+            className="w-full py-4 bg-brand text-white rounded-xl font-black transition-all shadow-lg shadow-black/20 uppercase tracking-widest text-sm disabled:opacity-50"
           >
             {isLoading ? '저장 중...' : '변경사항 저장'}
           </button>

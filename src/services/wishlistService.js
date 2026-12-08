@@ -213,3 +213,17 @@ export const updateWishlistItemStatus = async ({ id, status }) => {
 
   if (error) throw error;
 };
+
+// RLS 정책이 본인 행만 허용한다. user_id 조건도 함께 건다.
+export const removeWishlistItems = async (ids) => {
+  const user = await getCurrentUser();
+  const { error } = await supabase.from('wishlist_items').delete().in('id', ids).eq('user_id', user.id);
+  if (error) throw error;
+};
+
+export const setWishlistQuantity = async (id, desiredQuantity) => {
+  const user = await getCurrentUser();
+  const { error } = await supabase.from('wishlist_items')
+    .update({ desired_quantity: desiredQuantity }).eq('id', id).eq('user_id', user.id);
+  if (error) throw error;
+};

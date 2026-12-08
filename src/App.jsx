@@ -13,7 +13,7 @@ import StockPage from './pages/StockPage';
 import DashboardPage from './pages/DashboardPage';
 import WishlistPage from './pages/WishlistPage';
 import PlaceSelectPage from './pages/PlaceSelectPage';
-import LowStockPage from './LowStockPage';
+import LowStockPage from './pages/LowStockPage';
 import LedgerPage from './pages/LedgerPage';
 import { consumeInventoryItem, deleteInventoryItems, fetchInventory, updateInventoryItem } from './services/inventoryService';
 import { addWishlistItem } from './services/wishlistService';
@@ -404,6 +404,7 @@ export default function App() {
         <WishlistPage
           PLACES={places}
           wishlistRefreshKey={wishlistRefreshKey}
+          onAdd={() => setIsSidePanelOpen(true)}
         />
       </Layout>
     );
@@ -421,7 +422,8 @@ export default function App() {
   if (view === 'low-stock') {
     return (
       <Layout {...layoutProps}>
-        <LowStockPage setView={setView} />
+        <LowStockPage inventory={inventory} inventoryError={inventoryError} selectedPlace={selectedPlace}
+          onWishlistCreated={() => setWishlistRefreshKey(prev => prev + 1)} />
       </Layout>
     );
   }

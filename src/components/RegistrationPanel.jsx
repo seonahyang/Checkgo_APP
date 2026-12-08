@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Camera, Sparkles, ImagePlus, Trash2, Plus } from 'lucide-react';
+import { showToast } from './toast.js';
 import { uploadReceipt } from '../receipt/receipt';
 import { createInventoryItems } from '../services/inventoryService';
 import { koreaDate } from '../services/ledgerMath.js';
@@ -16,7 +17,11 @@ export default function RegistrationPanel({
   mode = 'inventory',
   onInventoryCreated,
   onWishlistCreated,
+  drafts,
+  onDraftsUsed,
+  inventory = [],
 }) {
+  const [focusedRow, setFocusedRow] = useState(null);
   const receiptInputRef = useRef(null);
   const submittingRef = useRef(false);
   const videoRef = useRef(null);
@@ -66,6 +71,22 @@ export default function RegistrationPanel({
       category: currentCategory,
     })));
   }, [currentCategory, isOpen, isWishlistMode]);
+
+  // 홈·재고 부족에서 고른 품목을 입력칸에 채운다.
+  useEffect(() => {
+    if (!isOpen || isWishlistMode || !drafts?.length) return;
+    setItems(drafts.map((draft, index) => ({ ...draft, id: Date.now() + index })));
+    setReceiptFile(null);
+    onDraftsUsed?.();
+  }, [isOpen, isWishlistMode, drafts, onDraftsUsed]);
+
+  const norm = value => String(value || '').replace(/\s/g, '');
+  const pickSuggestion = (index, own) => {
+    setItems(prev => prev.map((item, i) => i === index
+      ? { ...item, name: own.name, brand: own.brand, unit: own.unit, category: own.category }
+      : item));
+    setFocusedRow(null);
+  };
 
   useEffect(() => {
     if (!isOpen || !isWishlistMode) return;
@@ -189,7 +210,7 @@ export default function RegistrationPanel({
             receiptFile: file,
           });
           await onInventoryCreated?.(selectedPlace);
-          alert(`${formattedItems.length}개의 물품을 카테고리별로 자동 등록했습니다!`);
+          showToast(`${formattedItems.length}개 상품이 등록됐어요`);
           resetForm();
           onClose();
           return;
@@ -260,6 +281,8 @@ export default function RegistrationPanel({
       const unitPrice = Number(currentItem.unitPrice) || 0;
       const lineTotal = Number(currentItem.lineTotal) || 0;
       
+      if (field === 'lineTotal') currentItem.payTyped = value !== '';
+
       if (field === 'lineTotal' && qty > 0) {
         currentItem.unitPrice = Math.round(lineTotal / qty).toString();
       }
@@ -269,7 +292,9 @@ export default function RegistrationPanel({
       }
 
       if (field === 'quantity' && qty > 0) {
-        if (lineTotal > 0) {
+        if (unitPrice > 0 && !currentItem.payTyped) {
+          currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
+        } else if (lineTotal > 0) {
           currentItem.unitPrice = Math.round(lineTotal / qty).toString();
         } else if (unitPrice > 0) {
           currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
@@ -320,7 +345,7 @@ export default function RegistrationPanel({
     try {
       await createInventoryItems({ items, commonData, selectedPlace, receiptFile });
       await onInventoryCreated?.(selectedPlace);
-      alert(`${items.length}개의 물품 등록 완료!`);
+      showToast('상품이 등록됐어요');
       resetForm();
       onClose();
     } catch (error) {
@@ -352,7 +377,7 @@ export default function RegistrationPanel({
     try {
       await addNewProductWishlistItem(wishlistForm);
       await onWishlistCreated?.();
-      alert('위시리스트에 추가했습니다!');
+      showToast('위시에 담겼습니다');
       setWishlistForm(prev => ({
         ...prev,
         name: '',
@@ -374,14 +399,11 @@ export default function RegistrationPanel({
   return (
     <div className={`safe-overlay fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
-      <div className="flex items-center justify-between p-8 pb-4 border-b border-gray-50 dark:border-[#2F2F2F] flex-shrink-0">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50 dark:border-[#2F2F2F] flex-shrink-0">
         <div>
           <h2 className="text-2xl font-black tracking-tight">
-            {isWishlistMode ? '위시리스트 상품 등록' : '품목 스마트 등록'}
+            {isWishlistMode ? '위시리스트 상품 등록' : '상품 등록'}
           </h2>
-          <p className="text-xs text-gray-400 font-medium mt-1 uppercase tracking-widest">
-            {isWishlistMode ? 'New Wishlist Entry' : 'New Inventory Entry'}
-          </p>
         </div>
         <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-full transition-all active:scale-90">
           <X size={24} className="text-gray-400 hover:text-black dark:hover:text-white" />
@@ -390,7 +412,7 @@ export default function RegistrationPanel({
       
       {/* 프로필 표시 영역 싹 지움! 아주 깔끔해졌습니다! */}
 
-      <div className="p-8 overflow-y-auto flex-1 space-y-8 custom-scrollbar">
+      <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-5 custom-scrollbar">
         {isWishlistMode ? (
           <WishlistRegisterForm
             places={wishlistPlaces}
@@ -471,7 +493,7 @@ export default function RegistrationPanel({
           </div>
 
           {items.map((item, index) => (
-            <div key={item.id} className="relative p-6 border-2 border-gray-100 dark:border-gray-800 rounded-3xl space-y-5 bg-white dark:bg-transparent group">
+            <div key={item.id} className="relative p-4 border border-[#E3E8F4] dark:border-gray-800 rounded-[20px] space-y-4 bg-white dark:bg-transparent group">
               
               {items.length > 1 && (
                 <button 
@@ -482,10 +504,30 @@ export default function RegistrationPanel({
                 </button>
               )}
 
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <InputGroup label="브랜드 (선택)" placeholder="예: N사" value={item.brand} onChange={(e) => handleItemChange(index, 'brand', e.target.value)} />
-                <InputGroup label="상품 이름" placeholder="예: 닭가슴살" value={item.name} onChange={(e) => handleItemChange(index, 'name', e.target.value)} />
-              </div>
+              {(() => {
+                const query = norm(item.name);
+                const same = inventory.find(own => norm(own.name) === query && own.category === item.category);
+                const suggestions = query && !same ? inventory.filter(own => norm(own.name).includes(query)).slice(0, 5) : [];
+                return (
+                  <>
+                    <div className="relative grid grid-cols-2 gap-4 pt-2" onFocus={() => setFocusedRow(item.id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedRow(null); }}>
+                      <InputGroup label="상품 이름" placeholder="예: 닭가슴살" value={item.name} onChange={(e) => handleItemChange(index, 'name', e.target.value)} />
+                      <InputGroup label="브랜드 (선택)" placeholder="예: N사" value={item.brand} onChange={(e) => handleItemChange(index, 'brand', e.target.value)} />
+                      {focusedRow === item.id && suggestions.length > 0 && (
+                        <div role="listbox" aria-label="기존 품목" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-2xl border border-[#E3E8F4] dark:border-[#333] bg-white dark:bg-[#222] shadow-xl overflow-hidden">
+                          {suggestions.map(own => (
+                            <button type="button" role="option" aria-selected="false" key={own.id} onClick={() => pickSuggestion(index, own)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+                              <b className="text-sm">{own.name}</b>
+                              <span className="text-xs text-gray-500">{[own.brand, own.category, `현재 ${own.quantity}${own.unit}`].filter(Boolean).join(' · ')}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {same && <p className="text-xs font-bold text-brand dark:text-blue-300">기존 재고(현재 {same.quantity}{same.unit})에 수량이 더해져요</p>}
+                  </>
+                );
+              })()}
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-1">
@@ -498,6 +540,7 @@ export default function RegistrationPanel({
                     <option>팩</option>
                     <option>g</option>
                     <option>ml</option>
+                    {!['개', '팩', 'g', 'ml'].includes(item.unit) && <option>{item.unit}</option>}
                   </select>
                 </div>
                 <div className="col-span-1 space-y-2">
@@ -512,41 +555,36 @@ export default function RegistrationPanel({
 
               <div className="grid grid-cols-2 gap-4 pb-2">
                 <InputGroup label="개당 가격(단가)" type="number" placeholder="₩ 0" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
-                <InputGroup label="품목 결제금액 (할인 반영)" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
+                <InputGroup label="결제금액" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
               </div>
             </div>
           ))}
 
           <button 
             onClick={addItem}
-            className="w-full py-4 border-2 border-dashed border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-bold rounded-3xl hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-blue-500 hover:border-blue-200 transition-all flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-2xl bg-[#F3F4F6] dark:bg-[#252525] text-[#4B5563] dark:text-gray-300 font-extrabold flex items-center justify-center gap-2"
           >
             <Plus size={18} />
-            <span>품목 수동 추가</span>
+            <span>품목 추가</span>
           </button>
-        </div>
-
-        <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
-          <div className="flex justify-between items-end mb-6 px-2">
-            <span className="text-sm font-black text-gray-400">품목 결제금액 합계</span>
-            <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tracking-tighter">₩ {grandTotal.toLocaleString()}</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <button onClick={onClose} className="py-4 bg-gray-50 dark:bg-gray-800 text-gray-500 font-black rounded-2xl hover:bg-gray-100 transition-all text-sm uppercase tracking-widest">Cancel</button>
-            <button 
-              onClick={handleRegisterAll}
-              disabled={isSubmitting}
-              className="py-4 bg-blue-600 text-white rounded-2xl font-black hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-xl shadow-blue-500/20 text-sm uppercase tracking-widest"
-            >
-              {isSubmitting ? '저장 중...' : 'Supabase에 저장'}
-            </button>
-          </div>
         </div>
 
           </>
         )}
       </div>
+
+      {!isWishlistMode && (
+        <div className="shrink-0 border-t border-[#E3E8F4] dark:border-gray-800 px-5 py-3">
+          <div className="flex justify-between items-end mb-3">
+            <span className="text-sm font-bold text-gray-500">총 결제금액</span>
+            <b className="text-2xl text-brand dark:text-blue-300">{grandTotal.toLocaleString()}원</b>
+          </div>
+          <div className="flex gap-2.5">
+            <button onClick={onClose} className="flex-1 h-12 rounded-xl bg-[#F3F4F6] dark:bg-gray-800 text-[#4B5563] dark:text-gray-300 font-extrabold">취소</button>
+            <button onClick={handleRegisterAll} disabled={isSubmitting || isScanning} className="flex-[2] h-12 rounded-xl bg-brand text-white font-extrabold disabled:opacity-60">{isSubmitting ? '저장 중...' : '저장'}</button>
+          </div>
+        </div>
+      )}
 
       {isCameraOpen && (
         <div className="safe-overlay fixed inset-0 z-[70] bg-black flex flex-col">
