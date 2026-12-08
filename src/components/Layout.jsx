@@ -1,4 +1,5 @@
 // 왼쪽 사이드 바 + 상단 헤더 틀
+import { Avatar, ToastHost } from './ui';
 import React, { createElement, useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
@@ -90,7 +91,10 @@ export default function Layout({
   currentCategory,
   onInventoryCreated,
   onWishlistCreated,
-  onLogout
+  inventory,
+  onLogout,
+  registerDrafts,
+  onDraftsUsed
 }) {
 
   const [userEmail, setUserEmail] = useState("");
@@ -297,13 +301,7 @@ export default function Layout({
 
           <div className="shrink-0 px-4 pb-4 pt-2">
             <button onClick={() => handleNavClick('profile')} className="flex items-center gap-3.5 w-full text-left rounded-2xl border border-[#E3E8F4] dark:border-[#333] bg-gray-50 dark:bg-[#1E1E1E] px-3.5 py-2.5">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="w-12 h-12 rounded-full object-cover" />
-              ) : (
-                <span className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-blue-50 dark:bg-[#252B3D]">
-                  <svg aria-hidden="true" viewBox="0 0 48 48" fill="#A9B6D3"><circle cx="24" cy="18" r="10" /><path d="M5 48c0-11 8.5-17 19-17s19 6 19 17z" /></svg>
-                </span>
-              )}
+              <Avatar src={avatarUrl} />
               <span className="flex-1 min-w-0">
                 <span className="block font-bold truncate">{userName}</span>
                 <span className="block text-xs text-gray-500 truncate">{userEmail}</span>
@@ -345,15 +343,6 @@ export default function Layout({
           </div>
         </header>
 
-        {/* 재고 화면의 품목 전환 */}
-        {view === 'list' && (
-          <div className="md:hidden flex gap-1 mx-4 mt-4 p-1 rounded-2xl border border-[#E3E8F4] dark:border-[#333]" role="group" aria-label="품목 선택">
-            {[{ name: 'all', label: '전체' }, ...CATEGORIES].map(({ name, label = name }) => (
-              <button key={name} aria-pressed={selectedCategory === name} onClick={() => navigateTo('list', name)} className={`flex-1 rounded-xl text-[13px] font-bold ${selectedCategory === name ? 'bg-brand text-white' : 'text-gray-500'}`}>{label}</button>
-            ))}
-          </div>
-        )}
-
         {/* PC 상단 바 */}
         <header className="hidden md:flex h-14 shrink-0 items-center justify-end px-10 sticky top-0 bg-white/80 dark:bg-[#121212]/80 backdrop-blur-md z-10">
           <button onClick={() => setIsSidePanelOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-xl text-sm font-bold">
@@ -380,7 +369,11 @@ export default function Layout({
         <BottomTabItem icon={<Calendar size={22} />} label="가계부" active={view === 'ledger' || view === 'calendar'} onClick={() => setView('ledger')} />
       </nav>
 
+      <ToastHost />
       <RegistrationPanel
+        drafts={registerDrafts}
+        onDraftsUsed={onDraftsUsed}
+        inventory={inventory}
         isOpen={isSidePanelOpen}
         onClose={() => setIsSidePanelOpen(false)}
         selectedPlace={selectedPlace}

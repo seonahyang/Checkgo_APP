@@ -81,6 +81,8 @@ const normalizeInventoryItem = ({ inventory, latestPurchase }) => {
     averageUnitCost: inventory.average_unit_cost == null ? null : Number(inventory.average_unit_cost),
     shop: latestPurchase?.purchase_orders?.stores?.name || '',
     quantity,
+    threshold: product.low_stock_threshold,
+    latestUnitPrice: unitPrice || null,
     price: unitPrice * quantity,
     unit: product.unit || '개',
     unitPrice: unitPrice ? `${unitPrice.toLocaleString()}원/1${product.unit || '개'}` : '',

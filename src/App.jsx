@@ -1,4 +1,5 @@
-import InventoryTable from './components/InventoryTable';
+import { showToast } from './components/toast.js';
+import { toPurchaseDraft } from './services/stockRules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { Settings, Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee } from 'lucide-react';
 
@@ -8,12 +9,10 @@ import LoginPage from './auth/LoginPage';
 import SignupPage from './auth/SignupPage';
 import ProfilePage from './pages/ProfilePage';
 import Layout from './components/Layout';
+import StockPage from './pages/StockPage';
 import DashboardPage from './pages/DashboardPage';
 import WishlistPage from './pages/WishlistPage';
 import PlaceSelectPage from './pages/PlaceSelectPage';
-import GroceryPage from './pages/GroceryPage';
-import EssentialsPage from './pages/DailySuppliesPage';
-import CosmeticsPage from './pages/CosmeticsPage';
 import LowStockPage from './LowStockPage';
 import LedgerPage from './pages/LedgerPage';
 import { consumeInventoryItem, deleteInventoryItems, fetchInventory, updateInventoryItem } from './services/inventoryService';
@@ -76,6 +75,7 @@ export default function App() {
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
   const [inventory, setInventory] = useState([]);
   const [inventoryError, setInventoryError] = useState('');
+  const [registerDrafts, setRegisterDrafts] = useState(null);
   const [wishlistRefreshKey, setWishlistRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const currentUserIdRef = useRef(null);
@@ -190,7 +190,7 @@ export default function App() {
         desiredQuantity: 1,
       });
       setWishlistRefreshKey(prev => prev + 1);
-      alert('위시리스트에 추가했습니다!');
+      showToast('위시에 담겼습니다');
     } catch (error) {
       console.error('위시리스트 추가 실패:', error);
       alert(`위시리스트 추가 중 오류가 발생했습니다.\n${error.message || ''}`);
@@ -205,7 +205,7 @@ export default function App() {
         selectedPlace,
       });
       setInventory(nextInventory);
-      alert('상품 정보를 수정했습니다!');
+      showToast('상품 정보를 수정했어요');
     } catch (error) {
       console.error('상품 수정 실패:', error);
       alert(`상품 수정 중 오류가 발생했습니다.\n${error.message || ''}`);
@@ -233,7 +233,7 @@ export default function App() {
       await consumeInventoryItem({ item, amount });
       setLedgerRefreshKey(key => key + 1);
       await loadInventory();
-      alert(`${amount}${item.unit || '개'} 사용을 기록했습니다.`);
+      showToast(`${amount}${item.unit || '개'} 사용을 기록했어요`);
     } catch (error) {
       alert(error.message || '사용 처리에 실패했습니다.');
     } finally {
@@ -350,11 +350,14 @@ export default function App() {
     searchQuery,
     setSearchQuery,
     currentCategory,
+    inventory,
     onInventoryCreated: async (place) => {
       setLedgerRefreshKey(key => key + 1);
       await loadInventory(place);
     },
     onWishlistCreated: () => setWishlistRefreshKey(prev => prev + 1),
+    registerDrafts,
+    onDraftsUsed: () => setRegisterDrafts(null),
     onLogout: handleLogout
   };
 
@@ -366,7 +369,9 @@ export default function App() {
           refreshKey={ledgerRefreshKey}
           inventory={inventory}
           currentCategory={currentCategory}
-          selectedPlace={selectedPlace} setView={setView} />
+          selectedPlace={selectedPlace} setView={setView}
+          navigateTo={navigateTo}
+          onRegisterItems={items => { setRegisterDrafts(items.map(toPurchaseDraft)); setIsSidePanelOpen(true); }} />
       </Layout>
     );
   }
@@ -374,55 +379,17 @@ export default function App() {
   if (view === 'list') {
     return (
       <Layout {...layoutProps}>
-        {!['식료품', '생필품', '화장품'].includes(currentCategory) && (
-          <div className="space-y-6">
-            <h1 className="text-2xl md:text-3xl font-black">전체 재고</h1>
-            {inventoryError && <div className="p-4 rounded-2xl bg-red-50 text-red-600 text-sm font-bold">{inventoryError}</div>}
-            <div className="border border-gray-100 dark:border-[#2F2F2F] rounded-3xl overflow-hidden">
-              <InventoryTable
-                data={inventory}
-                onAddWishlist={handleAddInventoryItemToWishlist}
-                onUpdateItem={handleUpdateInventoryItem}
-                onConsumeItem={handleConsumeInventoryItem}
-                onDeleteItems={handleDeleteInventoryItems}
-              />
-              {inventory.length === 0 && <p className="p-16 text-center text-gray-400 font-bold">아직 등록된 물건이 없네요.</p>}
-            </div>
-          </div>
-        )}
-        {currentCategory === '식료품' && (
-          <GroceryPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
-        {currentCategory === '생필품' && (
-          <EssentialsPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
-        {currentCategory === '화장품' && (
-          <CosmeticsPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
+        <StockPage
+          inventory={inventory}
+          inventoryError={inventoryError}
+          currentCategory={currentCategory}
+          navigateTo={navigateTo}
+          onRegister={() => setIsSidePanelOpen(true)}
+          onAddWishlist={handleAddInventoryItemToWishlist}
+          onUpdateItem={handleUpdateInventoryItem}
+          onConsumeItem={handleConsumeInventoryItem}
+          onDeleteItems={handleDeleteInventoryItems}
+        />
       </Layout>
     );
   }
