@@ -98,6 +98,7 @@ export default function Layout({
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isPlaceDropdownOpen, setIsPlaceDropdownOpen] = useState(false);
+  const selectedCategory = CATEGORIES.some(c => c.name === currentCategory) ? currentCategory : 'all';
   const [isHeaderPlaceOpen, setIsHeaderPlaceOpen] = useState(false);
   const [isMenuPlaceOpen, setIsMenuPlaceOpen] = useState(false);
   const mainRef = useRef(null);
@@ -347,8 +348,8 @@ export default function Layout({
         {/* 재고 화면의 품목 전환 */}
         {view === 'list' && (
           <div className="md:hidden flex gap-1 mx-4 mt-4 p-1 rounded-2xl border border-[#E3E8F4] dark:border-[#333]" role="group" aria-label="품목 선택">
-            {CATEGORIES.map(({ name }) => (
-              <button key={name} aria-pressed={currentCategory === name} onClick={() => navigateTo('list', name)} className={`flex-1 rounded-xl text-[13px] font-bold ${currentCategory === name ? 'bg-brand text-white' : 'text-gray-500'}`}>{name}</button>
+            {[{ name: 'all', label: '전체' }, ...CATEGORIES].map(({ name, label = name }) => (
+              <button key={name} aria-pressed={selectedCategory === name} onClick={() => navigateTo('list', name)} className={`flex-1 rounded-xl text-[13px] font-bold ${selectedCategory === name ? 'bg-brand text-white' : 'text-gray-500'}`}>{label}</button>
             ))}
           </div>
         )}
@@ -369,7 +370,7 @@ export default function Layout({
       {/* --- 모바일 하단 탭 바 --- */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#181818] border-t border-[#E3E8F4] dark:border-[#2F2F2F] flex items-stretch h-16 safe-area-pb">
         <BottomTabItem icon={<LayoutDashboard size={22} />} label="홈" active={view === 'dashboard'} onClick={() => setView('dashboard')} />
-        <BottomTabItem icon={<Package size={22} />} label="재고" active={view === 'list'} onClick={() => navigateTo('list', currentCategory || '식료품')} />
+        <BottomTabItem icon={<Package size={22} />} label="재고" active={view === 'list'} onClick={() => navigateTo('list', selectedCategory)} />
         <div className="flex-1 flex justify-center">
           <button aria-label="상품 등록" onClick={() => setIsSidePanelOpen(true)} className="-mt-5 w-14 h-14 rounded-2xl bg-brand text-white flex items-center justify-center shadow-lg shadow-blue-900/30">
             <Plus size={26} />

@@ -1,3 +1,4 @@
+import InventoryTable from './components/InventoryTable';
 import React, { useState, useEffect, useRef } from 'react';
 import { Settings, Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee } from 'lucide-react';
 
@@ -373,6 +374,22 @@ export default function App() {
   if (view === 'list') {
     return (
       <Layout {...layoutProps}>
+        {!['식료품', '생필품', '화장품'].includes(currentCategory) && (
+          <div className="space-y-6">
+            <h1 className="text-2xl md:text-3xl font-black">전체 재고</h1>
+            {inventoryError && <div className="p-4 rounded-2xl bg-red-50 text-red-600 text-sm font-bold">{inventoryError}</div>}
+            <div className="border border-gray-100 dark:border-[#2F2F2F] rounded-3xl overflow-hidden">
+              <InventoryTable
+                data={inventory}
+                onAddWishlist={handleAddInventoryItemToWishlist}
+                onUpdateItem={handleUpdateInventoryItem}
+                onConsumeItem={handleConsumeInventoryItem}
+                onDeleteItems={handleDeleteInventoryItems}
+              />
+              {inventory.length === 0 && <p className="p-16 text-center text-gray-400 font-bold">아직 등록된 물건이 없네요.</p>}
+            </div>
+          </div>
+        )}
         {currentCategory === '식료품' && (
           <GroceryPage
             inventory={inventory}
