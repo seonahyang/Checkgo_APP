@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* Check go. 네이비 테마 — 기존 화면의 blue-* 클래스도 함께 바뀐다 */
+@theme {
+  --color-brand: #1E3A8A;
+  --color-blue-50: #E8EEFC;
+  --color-blue-100: #DCE5FB;
+  --color-blue-300: #93C5FD;
+  --color-blue-500: #2563EB;
+  --color-blue-600: #1E3A8A;
+  --color-blue-700: #172E6E;
+}
+
 /* 윈도우 설정 무시하고, HTML에 'dark'라는 이름표가 붙을 때만 다크모드 켜기 */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -28,3 +39,5 @@ body { margin: 0; overflow-x: clip; }
   button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
   dialog { max-height: calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 2rem); }
 }
+@keyframes menu-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.menu-in { animation: menu-in .28s ease-out; }
