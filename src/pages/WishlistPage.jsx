@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Plus, ShoppingCart, X } from 'lucide-react';
 import { fetchWishlistItems, removeWishlistItems, setWishlistQuantity } from '../services/wishlistService.js';
-import { card, grayButton, softButton, Confirm, PageTitle } from '../components/ui';
+import { Confirm, PageTitle } from '../components/ui';
+import { card, grayButton, softButton } from '../components/styles.js';
 import { showToast } from '../components/toast.js';
 
 const columns = 'grid grid-cols-[28px_1fr_64px_88px_32px] items-center gap-1 px-3';
@@ -65,11 +66,11 @@ export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
               <span className="min-w-0 truncate text-sm font-bold">{item.name}</span>
               <span className="truncate text-xs text-gray-500">{item.placeName}</span>
               <span className="flex items-center justify-center">
-                <button disabled={busy || item.desiredQuantity <= 1} aria-label="수량 줄이기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity - 1))} className="w-7 text-brand dark:text-blue-300 disabled:opacity-30">−</button>
+                <button disabled={busy || item.desiredQuantity <= 1} aria-label="수량 줄이기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity - 1))} className="w-7 !min-w-0 text-brand dark:text-blue-300 disabled:opacity-30">−</button>
                 <b className="w-6 text-center text-[13px]">{item.desiredQuantity}</b>
-                <button disabled={busy} aria-label="수량 늘리기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity + 1))} className="w-7 text-brand dark:text-blue-300">＋</button>
+                <button disabled={busy} aria-label="수량 늘리기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity + 1))} className="w-7 !min-w-0 text-brand dark:text-blue-300">＋</button>
               </span>
-              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="flex justify-center text-gray-400"><X size={16} /></button>
+              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="!min-w-0 flex items-center justify-center text-gray-400"><X size={16} /></button>
             </div>
           ))}
           {rows.length === 0 && <p className="py-10 text-center text-sm text-gray-500">담은 상품이 없어요</p>}

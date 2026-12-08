@@ -31,7 +31,8 @@ const decoratePlace = (place) => {
   const defaultColor = { home: 'bg-blue-500', dorm: 'bg-green-500', office: 'bg-violet-500' }[place.place_type]
     || { 집: 'bg-blue-500', 기숙사: 'bg-green-500', 회사: 'bg-violet-500' }[place.name]
     || 'bg-blue-500';
-  return { ...place, color: colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
+  const iconKey = Object.entries({ Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }).find(([, value]) => value === Icon)?.[0];
+  return { ...place, iconKey, color: colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
 };
 
 
@@ -329,6 +330,10 @@ export default function App() {
         setView={setView}
         PLACES={places}
         addPlace={addPlace}
+        updateAppearance={(place, appearance) => {
+          localStorage.setItem(`checkgo:placeAppearance:${place.user_id}:${place.id}`, JSON.stringify(appearance));
+          setPlaces(prev => prev.map(item => item.id === place.id ? decoratePlace(item) : item));
+        }}
         loading={placesUserId !== authUserId}
         error={placesError}
         onRetry={() => setPlacesReload(value => value + 1)}

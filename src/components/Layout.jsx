@@ -20,7 +20,6 @@ import {
   ChevronRight,
   Check,
   Home,
-  Building2
 } from 'lucide-react';
 
 import RegistrationPanel from './RegistrationPanel';
@@ -65,10 +64,7 @@ const Logo = ({ dark = false }) => (
   </span>
 );
 
-const PlaceIcon = ({ place, size }) => {
-  const Icon = /집|본가/.test(place?.name || '') ? Home : Building2;
-  return <Icon size={size} />;
-};
+const PlaceIcon = ({ place }) => place?.smallIcon || <Home size={18} />;
 
 const MenuRow = ({ icon, label, onClick }) => (
   <button onClick={onClick} className={menuRow}>
@@ -256,7 +252,7 @@ export default function Layout({
           <nav className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
             <div className="rounded-2xl overflow-hidden bg-blue-50 dark:bg-[#1E2436]">
               <button onClick={() => setIsMenuPlaceOpen(prev => !prev)} aria-expanded={isMenuPlaceOpen} className="flex items-center gap-3.5 w-full p-3.5 text-left">
-                <span className="w-12 h-12 shrink-0 rounded-2xl bg-brand text-white flex items-center justify-center"><PlaceIcon place={selectedPlace} size={24} /></span>
+                <span className="w-12 h-12 shrink-0 rounded-2xl bg-brand text-white flex items-center justify-center"><PlaceIcon place={selectedPlace} /></span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-bold text-gray-500 dark:text-gray-400">현재 장소</span>
                   <span className="block text-lg font-extrabold truncate">{selectedPlace?.name || '나의 공간'}</span>
@@ -267,7 +263,7 @@ export default function Layout({
                 <div className="bg-white dark:bg-[#1B1B1B] px-2 py-1">
                   {places.map(place => (
                     <button key={place.id} onClick={() => handlePlaceSelect(place)} className={menuRow}>
-                      <PlaceIcon place={place} size={20} />
+                      <PlaceIcon place={place} />
                       <span className="flex-1 text-left">{place.name}</span>
                       {selectedPlace?.id === place.id && <Check size={16} />}
                     </button>

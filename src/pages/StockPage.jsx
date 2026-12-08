@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Apple, Minus, Package, ShoppingCart, Sparkles } from 'lucide-react';
 import { getProductAnalysis } from '../services/productAnalysisService.js';
-import { card, softButton, grayButton, primaryButton, field, Confirm, Dialog, PageTitle } from '../components/ui';
+import { Confirm, Dialog, PageTitle } from '../components/ui';
+import { card, softButton, grayButton, primaryButton, field } from '../components/styles.js';
 
 const CHIPS = [['all', '전체'], ['식료품', '식료품'], ['생필품', '생필품'], ['화장품', '화장품']];
 const ICONS = { 식료품: Apple, 생필품: Package, 화장품: Sparkles };

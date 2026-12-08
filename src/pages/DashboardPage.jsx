@@ -3,7 +3,7 @@ import { Apple, Package, Sparkles } from 'lucide-react';
 import { getPurchaseLedger, getMonthlyPurchaseTotal } from '../services/ledgerService';
 import { koreaDate } from '../services/ledgerMath';
 import { isLowStock, minimumOf } from '../services/stockRules';
-import { card, grayButton, primaryButton } from '../components/ui';
+import { card, grayButton, primaryButton } from '../components/styles.js';
 
 const CATEGORIES = [['식료품', Apple], ['생필품', Package], ['화장품', Sparkles]];
 

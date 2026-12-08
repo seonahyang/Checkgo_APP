@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { AlertTriangle, ShoppingCart, X } from 'lucide-react';
 import { addWishlistItem } from '../services/wishlistService.js';
 import { isLowStock, minimumOf } from '../services/stockRules.js';
-import { card, grayButton, softButton, notReady, PageTitle } from '../components/ui';
+import { PageTitle } from '../components/ui';
+import { card, grayButton, softButton, notReady } from '../components/styles.js';
 import { showToast } from '../components/toast.js';
 
 export default function LowStockPage({ inventory, inventoryError, selectedPlace, onWishlistCreated }) {
