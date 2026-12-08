@@ -111,6 +111,12 @@ export default function App() {
     const acceptSession = (session) => {
       if (!active) return;
       const id = session?.user?.id || null;
+      // 로그아웃 상태가 되면 마지막 선택 장소를 지워, 다시 로그인할 때 장소 선택부터 시작한다.
+      if (!id) {
+        Object.keys(localStorage)
+          .filter(key => key.startsWith('checkgo:selectedPlace:'))
+          .forEach(key => localStorage.removeItem(key));
+      }
       if (currentUserIdRef.current !== id) {
         currentUserIdRef.current = id;
         setAuthUserId(id);
