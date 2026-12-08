@@ -56,8 +56,8 @@ const BottomTabItem = ({ icon, label, active, onClick }) => (
 );
 
 const CATEGORIES = [{ name: '식료품', icon: Apple }, { name: '생필품', icon: Package }, { name: '화장품', icon: Sparkles }];
-const menuHead = 'px-2 pt-4 pb-1 text-xs font-bold text-gray-400';
-const menuRow = 'flex items-center gap-3.5 w-full px-2 rounded-xl text-[15px] font-bold';
+const menuHead = 'px-2 pt-3.5 pb-1 text-xs font-bold text-[#8A93A8]';
+const menuRow = 'flex items-center gap-3.5 w-full h-[42px] shrink-0 px-2 rounded-xl text-[15px] font-medium text-left';
 
 const Logo = ({ dark = false }) => (
   <span className={`text-[22px] font-extrabold tracking-tighter ${dark ? 'text-brand dark:text-white' : 'text-white'}`}>
@@ -243,20 +243,20 @@ export default function Layout({
       {/* --- 모바일 전체 화면 메뉴 (오른쪽에서 들어옴) --- */}
       {isMobileMenuOpen && (
         <div className="safe-overlay menu-in md:hidden fixed inset-0 z-50 flex flex-col bg-white dark:bg-[#121212]">
-          <div className="shrink-0 flex items-center justify-between bg-brand px-5 py-3">
+          <div className="shrink-0 flex items-center justify-between bg-brand px-5 pt-3.5 pb-4">
             <Logo />
             <button data-native-back="20" aria-label="메뉴 닫기" onClick={() => setIsMobileMenuOpen(false)} className="w-11 h-11 flex items-center justify-center text-white">
               <X size={26} />
             </button>
           </div>
 
-          <nav className="flex-1 min-h-0 overflow-y-auto px-4 py-4">
-            <div className="rounded-2xl overflow-hidden bg-blue-50 dark:bg-[#1E2436]">
+          <nav className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-2">
+            <div className="rounded-[18px] overflow-hidden bg-blue-50 dark:bg-[#1E2436]">
               <button onClick={() => setIsMenuPlaceOpen(prev => !prev)} aria-expanded={isMenuPlaceOpen} className="flex items-center gap-3.5 w-full p-3.5 text-left">
                 <span className="w-12 h-12 shrink-0 rounded-2xl bg-brand text-white flex items-center justify-center"><PlaceIcon place={selectedPlace} /></span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-bold text-gray-500 dark:text-gray-400">현재 장소</span>
-                  <span className="block text-lg font-extrabold truncate">{selectedPlace?.name || '나의 공간'}</span>
+                  <span className="block mt-0.5 text-[19px] font-bold truncate">{selectedPlace?.name || '나의 공간'}</span>
                 </span>
                 <span className="rounded-full bg-white dark:bg-[#252525] px-3 py-1.5 text-xs font-extrabold text-brand dark:text-blue-300">{isMenuPlaceOpen ? '닫기' : '변경'}</span>
               </button>
@@ -276,7 +276,7 @@ export default function Layout({
             <h2 className={menuHead}>재고</h2>
             <div className="flex gap-2">
               {CATEGORIES.map(({ name, icon }) => (
-                <button key={name} onClick={() => handleNavClick('list', name)} className="flex-1 flex flex-col items-center gap-1.5 py-3 rounded-2xl bg-gray-100/70 dark:bg-[#1E1E1E] text-[13px] font-bold">
+                <button key={name} onClick={() => handleNavClick('list', name)} className="flex-1 flex flex-col items-center gap-1.5 py-3 rounded-[14px] bg-[#F6F7FB] dark:bg-[#1E1E1E] text-[13px] font-medium">
                   {createElement(icon, { size: 22, className: 'text-brand dark:text-blue-300' })}{name}
                 </button>
               ))}
@@ -296,7 +296,7 @@ export default function Layout({
             <MenuRow icon={LogOut} label="로그아웃" onClick={onLogout} />
           </nav>
 
-          <div className="shrink-0 px-4 pb-4 pt-2">
+          <div className="shrink-0 px-4 pb-3.5 pt-2">
             <button onClick={() => handleNavClick('profile')} className="flex items-center gap-3.5 w-full text-left rounded-2xl border border-[#E3E8F4] dark:border-[#333] bg-gray-50 dark:bg-[#1E1E1E] px-3.5 py-2.5">
               <Avatar src={avatarUrl} />
               <span className="flex-1 min-w-0">
