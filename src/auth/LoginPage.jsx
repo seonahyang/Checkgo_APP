@@ -4,7 +4,7 @@ import kakaoLogo from '../assets/kakao.png';
 import googleLogo from '../assets/google.png';
 import { supabase } from '../supabaseClient';
 
-const input = 'w-full h-12 px-4 rounded-2xl border border-[#E3E8F4] dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm';
+const input = 'w-full h-[52px] px-4 rounded-[14px] border border-[#E3E8F4] dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm';
 
 const LoginPage = ({ setView }) => {
   const [email, setEmail] = useState('');
@@ -54,24 +54,24 @@ const LoginPage = ({ setView }) => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-brand text-gray-900 dark:text-white">
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 text-white">
-        <h1 className="text-[40px] font-extrabold tracking-tighter">Check <span className="text-[#93C5FD]">go.</span></h1>
-        <p className="mt-2 text-sm text-white/75">모든 곳의 재고를 한눈에</p>
+    <div className="login-screen flex flex-col bg-brand">
+      <div className="flex-1 flex flex-col justify-end w-full max-w-md mx-auto px-8 pb-11 pt-12 text-white">
+        <h1 className="text-5xl font-extrabold tracking-tighter">Check <span className="text-[#93C5FD]">go.</span></h1>
+        <p className="mt-2.5 text-[15px] text-[#DBE6FF]">모든 곳의 재고를 한눈에</p>
       </div>
-      <div className="w-full max-w-md mx-auto rounded-t-[28px] md:rounded-[28px] md:mb-12 bg-white dark:bg-[#1E1E1E] px-6 pt-7 pb-8 space-y-3">
+      <div className="w-full max-w-md mx-auto rounded-t-[28px] md:rounded-[28px] md:mb-12 bg-white dark:bg-[#1E1E1E] px-6 pt-7 pb-9 space-y-3">
         <input type="email" aria-label="이메일" placeholder="이메일" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
         <input type="password" aria-label="비밀번호" placeholder="비밀번호" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !isSubmitting) handleLogin(); }} className={input} />
-        <button onClick={handleLogin} disabled={isSubmitting} className="w-full h-13 min-h-12 rounded-2xl bg-brand text-white font-extrabold disabled:opacity-60">
+        <button onClick={handleLogin} disabled={isSubmitting} className="w-full h-[52px] rounded-[14px] bg-brand text-white font-extrabold disabled:opacity-60">
           {isSubmitting ? '로그인 중...' : '로그인'}
         </button>
-        <button onClick={() => handleOAuthLogin('kakao')} disabled={!!oauthProvider} className="flex w-full min-h-12 items-center justify-center gap-2.5 rounded-2xl bg-[#FEE500] text-[#191919] font-bold disabled:opacity-60">
+        <button onClick={() => handleOAuthLogin('kakao')} disabled={!!oauthProvider} className="flex w-full h-[52px] items-center justify-center gap-2.5 rounded-[14px] bg-[#FEE500] text-[#191919] font-bold disabled:opacity-60">
           <img src={kakaoLogo} alt="" className="w-5 h-5 object-contain" />카카오로 계속하기
         </button>
-        <button onClick={() => handleOAuthLogin('google')} disabled={!!oauthProvider} className="flex w-full min-h-12 items-center justify-center gap-2.5 rounded-2xl border border-[#E3E8F4] dark:border-gray-700 font-bold disabled:opacity-60">
+        <button onClick={() => handleOAuthLogin('google')} disabled={!!oauthProvider} className="flex w-full h-[52px] items-center justify-center gap-2.5 rounded-[14px] border border-[#E3E8F4] dark:border-gray-700 font-bold disabled:opacity-60">
           <img src={googleLogo} alt="" className="w-5 h-5 object-contain" />Google로 계속하기
         </button>
-        <div className="text-sm text-center text-gray-500 font-medium">
+        <div className="pt-1.5 text-[13px] text-center text-gray-500">
           계정이 없으신가요?{" "}
           <button 
             onClick={() => setView('signup')} 

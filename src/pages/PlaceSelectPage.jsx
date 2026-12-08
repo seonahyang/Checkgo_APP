@@ -18,7 +18,7 @@ const ICON_OPTIONS = [
 ];
 
 const COLOR_OPTIONS = [
-  'bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500',
+  'bg-blue-600', 'bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500',
   'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500',
 ];
 
@@ -32,7 +32,7 @@ export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, add
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [selectedIcon, setSelectedIcon] = useState('Home');
-  const [selectedColor, setSelectedColor] = useState('bg-blue-500');
+  const [selectedColor, setSelectedColor] = useState('bg-blue-600');
   const [type, setType] = useState('home');
   const [customType, setCustomType] = useState('');
   const [saving, setSaving] = useState(false);
@@ -71,7 +71,7 @@ export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, add
     try {
       await addPlace({ name, placeType: type === 'custom' ? customType : type, iconKey: selectedIcon, color: selectedColor });
       setSelectedIcon('Home');
-      setSelectedColor('bg-blue-500');
+      setSelectedColor('bg-blue-600');
       setName('');
       setType('home');
       setCustomType('');
@@ -86,41 +86,41 @@ export default function PlaceSelectPage({ PLACES, setSelectedPlace, setView, add
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center bg-white text-gray-900 dark:bg-[#121212] dark:text-white px-6 py-12">
-      <p className="text-[28px] font-extrabold tracking-tighter text-brand dark:text-white mb-6">Check <span className="text-blue-500">go.</span></p>
-      <h1 className="text-xl md:text-3xl font-bold mb-8 md:mb-14 tracking-tight text-center">{editing ? '장소 수정' : '관리할 장소를 선택하세요'}</h1>
+    <main className="min-h-screen flex flex-col items-center justify-center gap-8 bg-white text-[#14213D] dark:bg-[#121212] dark:text-white px-6 py-7">
+      <p className="text-[40px] font-extrabold tracking-tighter text-brand dark:text-white">Check <span className="text-blue-500">go.</span></p>
+      <h1 className="text-lg font-bold text-gray-500 text-center">{editing ? '장소 수정' : '관리할 장소를 선택하세요'}</h1>
       {loading && <p role="status" className="mb-6">장소를 불러오는 중입니다.</p>}
       {error && <div role="alert" className="mb-6 p-4 rounded-xl bg-red-50 text-red-700 max-w-lg">{error}<button onClick={onRetry} className="block underline mt-2 min-h-11">목록 새로고침</button></div>}
       {!loading && !error && PLACES.length === 0 && <p className="mb-6 text-gray-500">아직 등록된 장소가 없습니다. 첫 장소를 추가해주세요.</p>}
-      <div className="grid grid-cols-3 md:flex md:flex-wrap gap-3 md:gap-10 justify-center w-full max-w-xs md:max-w-none">
+      <div className="grid grid-cols-[repeat(3,96px)] gap-x-[18px] gap-y-[22px] justify-center">
         {PLACES.map(place => (
           <button key={place.id} onClick={() => {
               if (!editing) { setSelectedPlace(place); setView('dashboard'); return; }
               setTarget(place); setName(place.name); setSelectedIcon(place.iconKey); setSelectedColor(place.color); setFormError(''); setShowModal(true);
             }}
-            className="group cursor-pointer text-center relative min-w-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-blue-500"
+            className="flex flex-col items-center gap-2.5 min-w-0 rounded-[22px] focus-visible:outline-2 focus-visible:outline-blue-500"
             aria-label={`${place.name} ${editing ? '편집' : '선택'}`}>
-            <span className={`w-full aspect-square md:w-40 md:h-40 rounded-2xl ${place.color || 'bg-blue-500'} flex items-center justify-center text-white mb-3 md:mb-5 group-hover:ring-8 group-hover:ring-gray-100 dark:group-hover:ring-gray-800 transition-all transform group-hover:scale-105 shadow-2xl`}>{place.icon}</span>
-            <span className="block text-xs md:text-xl font-bold text-gray-400 group-hover:text-black dark:group-hover:text-white transition-colors break-words">{place.name}</span>
+            <span className={`w-24 h-24 rounded-[22px] flex items-center justify-center ${place.color || 'bg-blue-600'} text-white relative`}>{place.icon}{editing && <span className="absolute inset-0 rounded-[22px] bg-[#0A1228]/60 flex items-center justify-center"><Pencil size={26} /></span>}</span>
+            <span className="text-[13px] font-bold break-keep">{place.name}</span>
           </button>
         ))}
-        <button ref={addButtonRef} disabled={loading} onClick={() => { setTarget(null); setName(''); setSelectedIcon('Home'); setSelectedColor('bg-blue-500'); setFormError(''); setShowModal(true); }}
-          className="group cursor-pointer text-center min-w-0 rounded-2xl disabled:opacity-50" aria-label="장소 추가">
-          <span className="w-full aspect-square md:w-40 md:h-40 rounded-2xl bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-300 mb-3 md:mb-5 group-hover:bg-gray-100 dark:group-hover:bg-gray-700 transition-all shadow-inner"><Plus size={40} className="md:hidden" /><Plus size={54} className="hidden md:block" /></span>
-          <span className="text-xs md:text-xl font-bold text-gray-300">추가</span>
+        <button ref={addButtonRef} disabled={loading} onClick={() => { setTarget(null); setName(''); setSelectedIcon('Home'); setSelectedColor('bg-blue-600'); setFormError(''); setShowModal(true); }}
+          className="flex flex-col items-center gap-2.5 disabled:opacity-50" aria-label="장소 추가">
+          <span className="w-24 h-24 rounded-[22px] flex items-center justify-center bg-blue-50 dark:bg-gray-800 text-brand dark:text-blue-300"><Plus size={32} /></span>
+          <span className="text-[13px] font-bold break-keep">추가</span>
         </button>
-        <button disabled={loading || !PLACES.length} onClick={() => setEditing(value => !value)} className="group cursor-pointer text-center min-w-0 rounded-2xl disabled:opacity-50">
-          <span className="w-full aspect-square md:w-40 md:h-40 rounded-2xl bg-gray-50 dark:bg-gray-800 flex items-center justify-center text-gray-400 mb-3 md:mb-5">{editing ? <Check size={36} /> : <Pencil size={32} />}</span>
-          <span className="text-xs md:text-xl font-bold text-gray-400">{editing ? '완료' : '변경'}</span>
+        <button disabled={loading || !PLACES.length} onClick={() => setEditing(value => !value)} className="flex flex-col items-center gap-2.5 disabled:opacity-50">
+          <span className="w-24 h-24 rounded-[22px] flex items-center justify-center bg-blue-50 dark:bg-gray-800 text-brand dark:text-blue-300">{editing ? <Check size={30} /> : <Pencil size={28} />}</span>
+          <span className="text-[13px] font-bold break-keep">{editing ? '완료' : '변경'}</span>
         </button>
       </div>
-      <button onClick={() => setView('wishlist')} className="mt-12 md:mt-24 flex items-center gap-3 px-6 md:px-8 py-3 md:py-4 border-2 border-gray-100 dark:border-gray-800 rounded-full hover:bg-gray-50 dark:hover:bg-gray-800 transition-all shadow-sm font-bold text-gray-600 dark:text-gray-300 group text-sm md:text-base">
+      <button onClick={() => setView('wishlist')} className="flex items-center gap-2.5 h-12 px-[22px] rounded-full border border-[#E3E8F4] dark:border-gray-800 font-bold">
         <ShoppingCart size={18} />위시리스트 바로가기
       </button>
       <ToastHost />
 
       <dialog ref={dialogRef} aria-labelledby="add-place-title" onCancel={event => { event.preventDefault(); close(); }}
-        className="m-auto w-[calc(100%_-_2rem)] max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1E1E1E] text-gray-900 dark:text-white p-6 shadow-2xl backdrop:bg-black/50">
+        className="mt-auto mb-0 mx-auto w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-[28px] bg-white dark:bg-[#1E1E1E] text-gray-900 dark:text-white p-6 shadow-2xl backdrop:bg-black/50">
         <form onSubmit={handleAdd}>
           <div className="flex items-center justify-between mb-6">
             <h2 id="add-place-title" className="text-lg font-bold">{target ? '장소 편집' : '장소 추가'}</h2>

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Plus, ShoppingCart, X } from 'lucide-react';
 import { fetchWishlistItems, removeWishlistItems, setWishlistQuantity } from '../services/wishlistService.js';
 import { Confirm, PageTitle } from '../components/ui';
-import { card, grayButton, softButton } from '../components/styles.js';
+import { softButton } from '../components/styles.js';
 import { showToast } from '../components/toast.js';
 
-const columns = 'grid grid-cols-[28px_1fr_64px_88px_32px] items-center gap-1 px-3';
+const columns = 'grid grid-cols-[30px_minmax(0,1fr)_62px_88px_28px] items-center gap-x-1.5 px-2.5';
+const bulk = 'h-7 px-2.5 rounded-lg bg-[#F3F4F6] dark:bg-[#252525] text-xs font-bold text-[#6B7280] dark:text-gray-300 active:text-brand disabled:opacity-50';
+const step = 'w-7 h-7 rounded-lg bg-blue-50 dark:bg-[#252B3D] text-sm text-brand dark:text-blue-300 disabled:opacity-40';
 
 export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
   const [items, setItems] = useState(null);
@@ -38,39 +40,39 @@ export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
     finally { setBusy(false); setRemoving(null); }
   };
 
-  const chip = on => `shrink-0 h-11 px-4 rounded-full text-[13px] font-bold border ${on ? 'bg-brand border-brand text-white' : 'border-[#E3E8F4] dark:border-[#333] text-gray-500'}`;
+  const chip = on => `h-11 px-3 rounded-full text-xs font-bold whitespace-nowrap border ${on ? 'bg-brand border-brand text-white' : 'border-[#E3E8F4] dark:border-[#333] text-gray-500'}`;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       <div className="flex items-center justify-between">
         <PageTitle icon={ShoppingCart}>위시리스트</PageTitle>
-        <button aria-label="상품 추가" onClick={onAdd} className={`${softButton} w-11 h-11 flex items-center justify-center`}><Plus size={20} /></button>
+        <button aria-label="상품 추가" onClick={onAdd} className={`${softButton} w-11 h-11 !rounded-[14px] flex items-center justify-center`}><Plus size={20} /></button>
       </div>
-      <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="장소 선택">
+      <div className="flex flex-wrap gap-[5px]" role="group" aria-label="장소 선택">
         <button aria-pressed={!places.length} onClick={() => setPlaces([])} className={chip(!places.length)}>전체</button>
         {PLACES.map(place => <button key={place.id} aria-pressed={places.includes(place.id)} onClick={() => setPlaces(toggle(places, place.id))} className={chip(places.includes(place.id))}>{place.name}</button>)}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 !my-1.5">
         <span className="flex-1 text-[13px] font-bold text-gray-500">총 {rows.length}개</span>
-        <button onClick={() => setPicked(allSelected ? [] : rows.map(row => row.id))} className={`${grayButton} h-10 px-3 text-[13px]`}>{allSelected ? '선택 해제' : '전체선택'}</button>
-        <button disabled={!selected.length} onClick={() => setRemoving(selected)} className={`${grayButton} h-10 px-3 text-[13px]`}>삭제</button>
+        <button onClick={() => setPicked(allSelected ? [] : rows.map(row => row.id))} className={bulk}>{allSelected ? '선택 해제' : '전체선택'}</button>
+        <button disabled={!selected.length} onClick={() => setRemoving(selected)} className={bulk}>삭제</button>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600">{error} <button className="underline" onClick={() => setReload(v => v + 1)}>다시 시도</button></p>
       ) : !items ? <p role="status" className="text-sm text-gray-500">불러오는 중입니다.</p> : (
-        <div className={`${card} overflow-hidden`}>
-          <div className={`${columns} py-2 text-[11px] font-bold text-gray-400 bg-[#F6F7FB] dark:bg-[#1E1E1E]`}><span>선택</span><span>상품</span><span>장소</span><span className="text-center">수량</span><span /></div>
+        <div className="rounded-2xl border border-[#E3E8F4] dark:border-[#333] overflow-hidden">
+          <div className={`${columns} h-6 text-[10px] font-bold text-gray-500 bg-[#F6F7FB] dark:bg-[#1E1E1E]`}><span>선택</span><span>상품</span><span>장소</span><span className="text-center">수량</span><span /></div>
           {rows.map(item => (
             <div key={item.id} className={`${columns} min-h-11 border-t border-[#E3E8F4] dark:border-[#333]`}>
-              <input type="checkbox" aria-label={`${item.name} 선택`} checked={picked.includes(item.id)} onChange={() => setPicked(toggle(picked, item.id))} className="w-4 h-4 accent-blue-600" />
-              <span className="min-w-0 truncate text-sm font-bold">{item.name}</span>
-              <span className="truncate text-xs text-gray-500">{item.placeName}</span>
-              <span className="flex items-center justify-center">
-                <button disabled={busy || item.desiredQuantity <= 1} aria-label="수량 줄이기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity - 1))} className="w-7 !min-w-0 text-brand dark:text-blue-300 disabled:opacity-30">−</button>
-                <b className="w-6 text-center text-[13px]">{item.desiredQuantity}</b>
-                <button disabled={busy} aria-label="수량 늘리기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity + 1))} className="w-7 !min-w-0 text-brand dark:text-blue-300">＋</button>
+              <input type="checkbox" aria-label={`${item.name} 선택`} checked={picked.includes(item.id)} onChange={() => setPicked(toggle(picked, item.id))} className="w-[18px] h-[18px] accent-blue-600" />
+              <span className="min-w-0 leading-tight"><b className="block truncate text-[13px]">{item.name}</b><span className="block text-[11px] text-gray-500">{item.category}</span></span>
+              <span className="text-[11px] font-bold leading-snug break-keep text-brand dark:text-blue-300">{item.placeName}</span>
+              <span className="flex items-center justify-between">
+                <button disabled={busy || item.desiredQuantity <= 1} aria-label="수량 줄이기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity - 1))} className={step}>−</button>
+                <b className="text-[13px]">{item.desiredQuantity}</b>
+                <button disabled={busy} aria-label="수량 늘리기" onClick={() => attempt(() => setWishlistQuantity(item.id, item.desiredQuantity + 1))} className={step}>＋</button>
               </span>
-              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="!min-w-0 flex items-center justify-center text-gray-400"><X size={16} /></button>
+              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="w-7 h-8 flex items-center justify-center text-gray-500"><X size={14} /></button>
             </div>
           ))}
           {rows.length === 0 && <p className="py-10 text-center text-sm text-gray-500">담은 상품이 없어요</p>}

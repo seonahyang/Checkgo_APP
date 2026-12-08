@@ -21,7 +21,8 @@
   --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
 html, body, #root { width: 100%; min-height: 100%; }
-body { margin: 0; overflow-x: clip; }
+body { margin: 0; overflow-x: clip; font-family: system-ui, sans-serif; color: #14213D; }
+.dark body { color: #F3F4F6; }
 .app-shell { height: 100dvh; padding: var(--app-safe-top) var(--app-safe-right) 0 var(--app-safe-left); }
 .safe-overlay { padding: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left); }
 .min-h-screen { min-height: 100dvh; }
@@ -31,15 +32,16 @@ body { margin: 0; overflow-x: clip; }
   padding-left: max(1rem, var(--app-safe-left));
   padding-right: max(1rem, var(--app-safe-right));
 }
-.safe-area-pb { height: calc(4rem + var(--app-safe-bottom)); padding-bottom: var(--app-safe-bottom); }
+.safe-area-pb { height: calc(72px + var(--app-safe-bottom)); padding-bottom: var(--app-safe-bottom); }
 .keyboard-open .safe-area-pb { display: none; }
 @media (max-width: 767px) {
-  .app-content { padding-bottom: calc(5rem + var(--app-safe-bottom)); }
+  .app-content { padding-bottom: calc(92px + var(--app-safe-bottom)); }
   input, select, textarea { font-size: 16px; scroll-margin-block: 1rem; }
-  button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+  button { touch-action: manipulation; }
   dialog { max-height: calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 2rem); }
 }
 @keyframes menu-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
 .menu-in { animation: menu-in .28s ease-out; }
 @keyframes toast-fade { 0% { opacity: 0 } 10%, 60% { opacity: 1 } 100% { opacity: 0 } }
 .toast-fade { animation: toast-fade 2.4s ease forwards; }
+.login-screen { min-height: 100dvh; padding-top: var(--app-safe-top); }

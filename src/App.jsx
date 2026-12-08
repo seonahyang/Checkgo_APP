@@ -27,10 +27,8 @@ const decoratePlace = (place) => {
   } catch { /* Browser preferences are optional; DB places still load. */ }
   const Icon = { Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }[appearance.iconKey]
     || { home: Home, dorm: School, office: Briefcase }[place.place_type] || Building2;
-  const colors = ['bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500'];
-  const defaultColor = { home: 'bg-blue-500', dorm: 'bg-green-500', office: 'bg-violet-500' }[place.place_type]
-    || { 집: 'bg-blue-500', 기숙사: 'bg-green-500', 회사: 'bg-violet-500' }[place.name]
-    || 'bg-blue-500';
+  const colors = ['bg-blue-600', 'bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500'];
+  const defaultColor = 'bg-blue-600';
   const iconKey = Object.entries({ Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }).find(([, value]) => value === Icon)?.[0];
   return { ...place, iconKey, color: colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
 };

@@ -1,4 +1,5 @@
 // 왼쪽 사이드 바 + 상단 헤더 틀
+import { ArrowLeft } from 'lucide-react';
 import { Avatar, ToastHost } from './ui';
 import React, { createElement, useState, useEffect, useRef } from 'react';
 import {
@@ -43,14 +44,14 @@ const NavItem = ({ icon, label, active, onClick }) => (
 const BottomTabItem = ({ icon, label, active, onClick }) => (
   <button
     onClick={onClick}
-    className={`flex flex-col items-center justify-center flex-1 py-2 gap-0.5 transition-all ${
+    className={`flex flex-col items-center justify-center flex-1 gap-1 ${
       active
-        ? 'text-brand dark:text-blue-300'
-        : 'text-[#5B6478] dark:text-gray-400'
+        ? 'text-brand dark:text-blue-300 font-extrabold'
+        : 'font-medium text-[#5B6478] dark:text-gray-400'
     }`}
   >
     {icon}
-    <span className="text-[11px] font-bold">{label}</span>
+    <span className="text-[11px]">{label}</span>
   </button>
 );
 
@@ -311,13 +312,19 @@ export default function Layout({
       {/* --- 메인 콘텐츠 영역 --- */}
       <main ref={mainRef} className="flex-1 overflow-y-auto flex flex-col bg-white dark:bg-[#121212] min-w-0">
         {/* 모바일 상단 바 */}
-        <header className="md:hidden shrink-0 sticky top-0 z-30 flex items-center justify-between bg-brand px-5 py-3">
+        {['low-stock', 'profile'].includes(view) ? (
+        <header className="md:hidden shrink-0 sticky top-0 z-30 flex items-center gap-1 bg-brand px-3 pt-3.5 pb-4">
+          <button aria-label="뒤로" onClick={() => setView('dashboard')} className="w-11 h-11 flex items-center justify-center text-white"><ArrowLeft size={22} /></button>
+          <Logo />
+        </header>
+        ) : (
+        <header className="md:hidden shrink-0 sticky top-0 z-30 flex items-center justify-between bg-brand px-5 pt-3.5 pb-4">
           <button onClick={() => setView('dashboard')} aria-label="홈으로"><Logo /></button>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <div className="relative">
-              <button onClick={() => setIsHeaderPlaceOpen(prev => !prev)} aria-label="장소 변경" aria-expanded={isHeaderPlaceOpen} className="flex items-center gap-1 h-11 max-w-40 px-4 rounded-full bg-white/15 text-white text-[13px] font-bold">
+              <button onClick={() => setIsHeaderPlaceOpen(prev => !prev)} aria-label="장소 변경" aria-expanded={isHeaderPlaceOpen} className="flex items-center gap-1 h-11 max-w-40 px-4 rounded-full bg-[#2C4A9E] text-white text-[13px] font-bold">
                 <span className="truncate">{selectedPlace?.name || '나의 공간'}</span>
-                <ChevronDown size={14} className="shrink-0" />
+                <span aria-hidden="true">▾</span>
               </button>
               {isHeaderPlaceOpen && (
                 <>
@@ -338,6 +345,7 @@ export default function Layout({
             </button>
           </div>
         </header>
+        )}
 
         {/* PC 상단 바 */}
         <header className="hidden md:flex h-14 shrink-0 items-center justify-end px-10 sticky top-0 bg-white/80 dark:bg-[#121212]/80 backdrop-blur-md z-10">
@@ -347,7 +355,7 @@ export default function Layout({
         </header>
 
         {/* 콘텐츠 — 모바일은 하단 탭 바 높이만큼 pb 확보 */}
-        <div className="app-content px-4 pt-4 pb-20 md:px-10 md:pt-8 md:pb-8 lg:px-14 lg:pt-10 max-w-7xl mx-auto w-full">
+        <div className="app-content px-5 pt-5 pb-24 md:px-10 md:pt-8 md:pb-8 lg:px-14 lg:pt-10 max-w-7xl mx-auto w-full">
           {children}
         </div>
       </main>
@@ -356,8 +364,8 @@ export default function Layout({
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#181818] border-t border-[#E3E8F4] dark:border-[#2F2F2F] flex items-stretch h-16 safe-area-pb">
         <BottomTabItem icon={<LayoutDashboard size={22} />} label="홈" active={view === 'dashboard'} onClick={() => setView('dashboard')} />
         <BottomTabItem icon={<Package size={22} />} label="재고" active={view === 'list'} onClick={() => navigateTo('list', selectedCategory)} />
-        <div className="flex-1 flex justify-center">
-          <button aria-label="상품 등록" onClick={() => setIsSidePanelOpen(true)} className="-mt-5 w-14 h-14 rounded-2xl bg-brand text-white flex items-center justify-center shadow-lg shadow-blue-900/30">
+        <div className="flex-1 flex justify-center items-start">
+          <button aria-label="상품 등록" onClick={() => setIsSidePanelOpen(true)} className="-mt-[3px] w-[54px] h-[54px] rounded-[18px] bg-brand text-white flex items-center justify-center shadow-lg shadow-blue-900/30">
             <Plus size={26} />
           </button>
         </div>

@@ -49,11 +49,11 @@ export default function DashboardPage({ selectedPlace, inventory, refreshKey = 0
     : '—';
 
   return (
-    <div className="-mx-4 -mt-4 md:mx-0 md:mt-0">
-      <div className="bg-brand text-white px-6 pt-3 pb-11 md:rounded-t-3xl md:pt-8">
+    <div className="-mx-5 -mt-5 md:mx-0 md:mt-0">
+      <div className="bg-brand text-white px-6 pt-3 pb-[42px] md:rounded-t-3xl md:pt-8">
         <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">What do you<br /><span className="text-[#93C5FD]">need today?</span></h1>
       </div>
-      <div className="relative -mt-6 rounded-t-[28px] bg-white dark:bg-[#121212] px-5 pt-6 space-y-4">
+      <div className="relative -mt-[22px] rounded-t-[28px] bg-white dark:bg-[#121212] px-5 pt-[22px] space-y-4">
         <button onClick={() => setView('ledger')} aria-label="가계부 보기" className="block w-full text-left rounded-[20px] bg-brand text-white p-5">
           <span className="block text-xs font-bold text-[#93C5FD]">{Number(month.slice(5))}월 지출</span>
           <span className="block text-[32px] font-extrabold mt-1">{expense}</span>

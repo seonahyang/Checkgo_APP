@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Camera, Sparkles, ImagePlus, Trash2, Plus } from 'lucide-react';
+import { X, Camera, Plus } from 'lucide-react';
 import { showToast } from './toast.js';
 import { uploadReceipt } from '../receipt/receipt';
 import { createInventoryItems } from '../services/inventoryService';
@@ -399,20 +399,20 @@ export default function RegistrationPanel({
   return (
     <div className={`safe-overlay fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
-      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50 dark:border-[#2F2F2F] flex-shrink-0">
+      <div className="flex items-center justify-between px-5 py-[18px] bg-brand text-white flex-shrink-0">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">
+          <h2 className="text-xl font-extrabold">
             {isWishlistMode ? '위시리스트 상품 등록' : '상품 등록'}
           </h2>
         </div>
-        <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-full transition-all active:scale-90">
-          <X size={24} className="text-gray-400 hover:text-black dark:hover:text-white" />
+        <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="w-11 h-11 flex items-center justify-center">
+          <X size={22} />
         </button>
       </div>
       
       {/* 프로필 표시 영역 싹 지움! 아주 깔끔해졌습니다! */}
 
-      <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-5 custom-scrollbar">
+      <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5 custom-scrollbar">
         {isWishlistMode ? (
           <WishlistRegisterForm
             places={wishlistPlaces}
@@ -427,82 +427,31 @@ export default function RegistrationPanel({
         
         <input type="file" accept="image/*" className="hidden" ref={receiptInputRef} onChange={handleReceiptUpload} />
 
-        <div className={`p-10 border-3 border-dashed rounded-[2rem] flex flex-col items-center justify-center gap-4 transition-all shadow-sm relative overflow-hidden ${isScanning ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/20' : 'border-gray-100 dark:border-gray-800 hover:border-blue-400 hover:bg-blue-50/20 dark:hover:bg-blue-900/10 group'}`}>
-          {isScanning ? (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600 flex items-center justify-center text-white shadow-xl animate-pulse">
-                <Sparkles size={32} className="animate-spin-slow" />
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-black text-blue-600 dark:text-blue-400">AI가 영수증을 분석 중입니다...</p>
-                <p className="text-[11px] mt-1 font-medium text-gray-500">잠시만 기다려주세요</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-gray-50 dark:bg-gray-800 flex items-center justify-center transition-all shadow-xl group-hover:scale-110">
-                <Camera size={32} className="text-gray-400 dark:text-gray-500" />
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-black text-gray-600 dark:text-gray-300">영수증 촬영/업로드</p>
-                <p className="text-[11px] mt-1 font-medium text-gray-500">한 장의 영수증에서 다수의 물품을 읽어냅니다</p>
-              </div>
-              <div className="flex gap-3 mt-2 z-10">
-                <button type="button" onClick={handleCameraClick} disabled={isScanning} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-500/20 active:scale-95">
-                  <Camera size={14} /> 바로 촬영
-                </button>
-                <button type="button" onClick={handleOcrClick} disabled={isScanning} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-60 transition-all shadow-sm active:scale-95">
-                  <ImagePlus size={14} /> 갤러리
-                </button>
-              </div>
-            </>
-          )}
+        <div className="rounded-[20px] border border-[#E3E8F4] dark:border-gray-800 p-5 text-center">
+          <Camera size={32} className="mx-auto text-brand dark:text-blue-300" />
+          <p className="font-extrabold mt-2 mb-3.5">{isScanning ? 'AI가 영수증을 분석 중입니다...' : '영수증으로 한 번에 등록'}</p>
+          <div className="flex gap-2.5">
+            <button type="button" onClick={handleCameraClick} disabled={isScanning} className="flex-1 h-12 rounded-[14px] bg-brand text-white font-bold disabled:opacity-60">바로 촬영</button>
+            <button type="button" onClick={handleOcrClick} disabled={isScanning} className="flex-1 h-12 rounded-[14px] bg-blue-50 dark:bg-[#252B3D] text-brand dark:text-blue-300 font-bold disabled:opacity-60">갤러리</button>
+          </div>
+          <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-gray-500">
+            <input type="checkbox" checked={autoRegister} onChange={(event) => setAutoRegister(event.target.checked)} className="w-4 h-4 accent-blue-600" />
+            분석 후 자동 등록
+          </label>
         </div>
 
-        <label className="flex items-center justify-between gap-4 px-5 py-4 bg-blue-50/60 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl cursor-pointer">
-          <div>
-            <p className="text-sm font-black text-blue-700 dark:text-blue-300">분석 후 자동 등록</p>
-            <p className="text-[11px] mt-1 font-medium text-blue-500/80 dark:text-blue-300/70">
-              품목을 식료품·생필품·화장품으로 분류해 바로 저장합니다.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            checked={autoRegister}
-            onChange={(event) => setAutoRegister(event.target.checked)}
-            className="w-5 h-5 accent-blue-600 flex-shrink-0"
-          />
-        </label>
+        <b className="block">직접 입력</b>
 
-        <div className="p-6 bg-gray-50 dark:bg-gray-900/50 rounded-3xl border border-gray-100 dark:border-gray-800 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles size={16} className="text-blue-500" />
-            <h3 className="font-black text-sm tracking-tight">영수증 공통 정보</h3>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <InputGroup label="구매 쇼핑몰(스토어)" placeholder="예: 이마트" value={commonData.shop} onChange={(e) => handleCommonChange('shop', e.target.value)} />
-            <InputGroup label="구매 일자" type="date" value={commonData.purchasedAt} onChange={(e) => handleCommonChange('purchasedAt', e.target.value)} />
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-black text-sm tracking-tight flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-500 rounded-full"></span> 등록할 물품 목록 ({items.length}개)
-            </h3>
-          </div>
-
+        <div className="space-y-3.5">
           {items.map((item, index) => (
-            <div key={item.id} className="relative p-4 border border-[#E3E8F4] dark:border-gray-800 rounded-[20px] space-y-4 bg-white dark:bg-transparent group">
-              
-              {items.length > 1 && (
-                <button 
-                  onClick={() => removeItem(index)} 
-                  className="absolute top-4 right-4 p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-                >
-                  <Trash2 size={18} />
-                </button>
-              )}
+            <div key={item.id} className="p-3 border border-[#E3E8F4] dark:border-gray-800 rounded-[18px] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-extrabold text-brand dark:text-blue-300">품목 {index + 1}</span>
+
+                {items.length > 1 && (
+                  <button type="button" aria-label="품목 삭제" onClick={() => removeItem(index)} className="w-8 h-7 text-lg text-gray-500">×</button>
+                )}
+              </div>
 
               {(() => {
                 const query = norm(item.name);
@@ -510,7 +459,7 @@ export default function RegistrationPanel({
                 const suggestions = query && !same ? inventory.filter(own => norm(own.name).includes(query)).slice(0, 5) : [];
                 return (
                   <>
-                    <div className="relative grid grid-cols-2 gap-4 pt-2" onFocus={() => setFocusedRow(item.id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedRow(null); }}>
+                    <div className="relative grid grid-cols-2 gap-2.5" onFocus={() => setFocusedRow(item.id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedRow(null); }}>
                       <InputGroup label="상품 이름" placeholder="예: 닭가슴살" value={item.name} onChange={(e) => handleItemChange(index, 'name', e.target.value)} />
                       <InputGroup label="브랜드 (선택)" placeholder="예: N사" value={item.brand} onChange={(e) => handleItemChange(index, 'brand', e.target.value)} />
                       {focusedRow === item.id && suggestions.length > 0 && (
@@ -529,13 +478,13 @@ export default function RegistrationPanel({
                 );
               })()}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 <div className="col-span-1">
                   <InputGroup label="수량" type="number" placeholder="0" value={item.quantity} onChange={(e) => handleItemChange(index, 'quantity', e.target.value)} />
                 </div>
-                <div className="col-span-1 space-y-2">
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">단위</label>
-                  <select value={item.unit} onChange={(e) => handleItemChange(index, 'unit', e.target.value)} className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold transition-all">
+                <div className="col-span-1 min-w-0">
+                  <label className="block mb-1.5 text-xs font-bold text-gray-500">단위</label>
+                  <select value={item.unit} onChange={(e) => handleItemChange(index, 'unit', e.target.value)} className="w-full h-12 px-3 text-[15px] rounded-[14px] border border-[#E3E8F4] bg-white dark:bg-[#2A2A2A] dark:border-gray-700">
                     <option>개</option>
                     <option>팩</option>
                     <option>g</option>
@@ -543,9 +492,9 @@ export default function RegistrationPanel({
                     {!['개', '팩', 'g', 'ml'].includes(item.unit) && <option>{item.unit}</option>}
                   </select>
                 </div>
-                <div className="col-span-1 space-y-2">
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">카테고리</label>
-                  <select value={item.category} onChange={(e) => handleItemChange(index, 'category', e.target.value)} className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold transition-all">
+                <div className="col-span-1 min-w-0">
+                  <label className="block mb-1.5 text-xs font-bold text-gray-500">카테고리</label>
+                  <select value={item.category} onChange={(e) => handleItemChange(index, 'category', e.target.value)} className="w-full h-12 px-3 text-[15px] rounded-[14px] border border-[#E3E8F4] bg-white dark:bg-[#2A2A2A] dark:border-gray-700">
                     <option>식료품</option>
                     <option>생필품</option>
                     <option>화장품</option>
@@ -553,20 +502,24 @@ export default function RegistrationPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pb-2">
-                <InputGroup label="개당 가격(단가)" type="number" placeholder="₩ 0" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
-                <InputGroup label="결제금액" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
+              <div className="grid grid-cols-2 gap-2.5">
+                <InputGroup label="개당 가격" type="number" placeholder="0원" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
+                <InputGroup label="결제금액" type="number" placeholder="0원" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
               </div>
             </div>
           ))}
 
           <button 
             onClick={addItem}
-            className="w-full h-12 rounded-2xl bg-[#F3F4F6] dark:bg-[#252525] text-[#4B5563] dark:text-gray-300 font-extrabold flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-[14px] border border-dashed border-[#D1D5DB] bg-[#F3F4F6] dark:bg-[#252525] text-[#4B5563] dark:text-gray-300 font-extrabold flex items-center justify-center gap-2"
           >
             <Plus size={18} />
             <span>품목 추가</span>
           </button>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <InputGroup label="구매처 (선택)" placeholder="예: 이마트" value={commonData.shop} onChange={(e) => handleCommonChange('shop', e.target.value)} />
+            <InputGroup label="구매 일자" type="date" value={commonData.purchasedAt} onChange={(e) => handleCommonChange('purchasedAt', e.target.value)} />
+          </div>
         </div>
 
           </>
@@ -580,8 +533,8 @@ export default function RegistrationPanel({
             <b className="text-2xl text-brand dark:text-blue-300">{grandTotal.toLocaleString()}원</b>
           </div>
           <div className="flex gap-2.5">
-            <button onClick={onClose} className="flex-1 h-12 rounded-xl bg-[#F3F4F6] dark:bg-gray-800 text-[#4B5563] dark:text-gray-300 font-extrabold">취소</button>
-            <button onClick={handleRegisterAll} disabled={isSubmitting || isScanning} className="flex-[2] h-12 rounded-xl bg-brand text-white font-extrabold disabled:opacity-60">{isSubmitting ? '저장 중...' : '저장'}</button>
+            <button onClick={onClose} className="w-[107px] h-[51px] rounded-[14px] bg-blue-50 dark:bg-gray-800 text-brand dark:text-gray-300 font-extrabold">취소</button>
+            <button onClick={handleRegisterAll} disabled={isSubmitting || isScanning} className="flex-1 h-[51px] rounded-[14px] bg-brand text-white font-extrabold disabled:opacity-60">{isSubmitting ? '저장 중...' : '저장'}</button>
           </div>
         </div>
       )}
@@ -739,15 +692,10 @@ function SelectGroup({ label, value, onChange, children }) {
 
 function InputGroup({ label, placeholder, type = "text", value, onChange }) {
   return (
-    <div className="space-y-2">
-      <label className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">{label}</label>
-      <input 
-        type={type} 
-        placeholder={placeholder} 
-        value={value}        
-        onChange={onChange}   
-        className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all placeholder:text-gray-300 dark:placeholder:text-gray-600 font-bold shadow-inner" 
-      />
-    </div>
+    <label className="block min-w-0 text-xs font-bold text-gray-500">
+      {label}
+      <input type={type} placeholder={placeholder} value={value} onChange={onChange}
+        className="mt-1.5 w-full h-12 px-3 text-[15px] font-normal rounded-[14px] border border-[#E3E8F4] bg-white text-[#14213D] dark:bg-[#2A2A2A] dark:border-gray-700 dark:text-white" />
+    </label>
   );
 }
