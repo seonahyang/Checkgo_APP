@@ -2,7 +2,8 @@ import { Calendar, ChevronRight } from 'lucide-react';
 import { Dialog, PageTitle } from '../components/ui';
 import LedgerCalendar from '../components/LedgerCalendar.jsx';
 import { useEffect, useState } from 'react';
-import { getConsumptionLedger, getPurchaseLedger } from '../services/ledgerService.js';
+import { purchaseHistory } from '../services/previousPurchases.js';
+import { getPreviousOrder, getPreviousPurchases, getConsumptionLedger, getPurchaseLedger } from '../services/ledgerService.js';
 import { groupLedgerDays, koreaDate, summarizeLedger } from '../services/ledgerMath.js';
 
 const money = (value, unit = false) => value == null ? '원가 미확인' :
@@ -127,7 +128,9 @@ export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeV
   );
 }
 
-function TransactionDetail({ entry, consuming, onClose }) {
+function TransactionDetail({ entry, consuming, onClose, onBack }) {
+  const [order, setOrder] = useState(null);
+  const back = () => setOrder(null);
   const fields = [
     [consuming ? '사용일' : '구매일', entry.date],
     ['장소', entry.place],
@@ -138,6 +141,8 @@ function TransactionDetail({ entry, consuming, onClose }) {
     ] : [['구매처', entry.store]]),
   ];
   return (
+    <>
+    <div hidden={!!order}>
     <Dialog title={consuming ? '소비 상세' : '구매 상세'} onClose={onClose}>
       <div className="text-sm [overflow-wrap:anywhere] tabular-nums">
         <div className="rounded-2xl bg-brand p-4 text-white">
@@ -172,7 +177,78 @@ function TransactionDetail({ entry, consuming, onClose }) {
             ))}
           </ul>
         </>}
+        {consuming && <PreviousPurchases entry={entry} onOpen={setOrder} />}
+        {onBack && <button className="w-full rounded-xl bg-brand text-white font-bold py-3 mt-3" onClick={onBack}>소비 상세로 돌아가기</button>}
       </div>
     </Dialog>
+    </div>
+    {order && <TransactionDetail entry={order} consuming={false} onClose={back} onBack={back} />}
+    </>
+  );
+}
+
+const purchasedQuantity = row => Number(row.quantity).toLocaleString('ko-KR', { maximumFractionDigits: 6 }) + (row.purchase_unit || ' (단위 미확인)');
+
+function PreviousPurchases({ entry, onOpen }) {
+  const [data, setData] = useState(null);
+  const [brand, setBrand] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [orderError, setOrderError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getPreviousPurchases(entry).then(result => {
+      if (active) setData(result);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [entry, retry]);
+
+  const open = async id => {
+    setPending(true);
+    setOrderError(false);
+    try { onOpen(await getPreviousOrder(id, entry)); }
+    catch { setOrderError(true); }
+    finally { setPending(false); }
+  };
+  const { brands, filtered, best, basis } = purchaseHistory(data || { rows: [] }, brand);
+  const price = row => row.price == null ? '단가 미확인' : `${money(row.price)} / ${basis}`;
+  return (
+    <section className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+      <h3 className="font-extrabold text-base">이 상품의 이전 구매 내역</h3>
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{entry.place} · 사용 시점까지 · 최신순</p>
+      {failed ? <p role="alert">구매 이력을 불러오지 못했습니다.
+        <button className="underline p-2" onClick={() => { setFailed(false); setRetry(retry + 1); }}>다시 시도</button>
+      </p> : !data ? <p role="status">조회 중…</p> : !brands.length ? <p className="mt-3">이전 구매 내역이 없습니다.</p> : <>
+        <select aria-label="구매 브랜드 필터" value={brand} onChange={event => setBrand(event.target.value)}
+          className="w-full my-3 border rounded-xl p-3 bg-white dark:bg-gray-800 dark:border-gray-600">
+          <option value="">전체 브랜드</option>
+          {brands.map(name => <option key={name}>{name}</option>)}
+        </select>
+        {brand && <div className="rounded-xl p-4 bg-blue-50 dark:bg-blue-950 text-brand dark:text-blue-100">
+          <h4 className="text-xs font-bold">이 브랜드의 내 구매 기록 중 최저 단가</h4>
+          {best ? <>
+            <p className="font-extrabold text-xl my-1">{price(best)}</p>
+            <p className="text-xs leading-5">{best.date} · {best.store} · {purchasedQuantity(best)}</p>
+          </> : <p>비교할 단가가 없습니다.</p>}
+        </div>}
+        {orderError && <p role="alert">주문을 불러오지 못했습니다. 다시 선택해 주세요.</p>}
+        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          {filtered.map(row => (
+            <li key={row.id}>
+              <button disabled={pending} onClick={() => open(row.purchase_order_id)} aria-haspopup="dialog"
+                className="w-full flex items-center gap-1 py-4 text-left">
+                <span className="flex-1 min-w-0">
+                  <span className="flex justify-between gap-2 font-bold"><span>{row.date} · {row.store}</span><span>{money(row.line_total)}</span></span>
+                  <span className="flex flex-wrap justify-between gap-1 mt-1.5 text-[13px]"><span>{row.brand} · {purchasedQuantity(row)}</span><b className="text-brand dark:text-blue-300">{price(row)}</b></span>
+                  {best && row.price === best.price && <span className="inline-block mt-2 rounded-md px-2 py-1 bg-blue-100 text-blue-900 text-xs font-bold">브랜드 최저 단가</span>}
+                </span>
+                <ChevronRight size={16} className="text-gray-400 shrink-0" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>}
+    </section>
   );
 }
