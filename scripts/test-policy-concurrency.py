@@ -1,19 +1,22 @@
 """Local-only concurrent RPC tests. Uses the disposable DB from test-policy-db.sh."""
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
 import subprocess
 import uuid
 
-DB = pathlib.Path('/private/tmp/checkgo-policy-last-db').read_text().strip()
+if os.environ.get('CHECKGO_TEST_DIR') and not os.path.isabs(os.environ['CHECKGO_TEST_DIR']):
+    raise ValueError('Local socket directory required')
+DB = (pathlib.Path(os.environ.get('CHECKGO_TEST_DIR', '/tmp')) / 'checkgo-policy-last-db').read_text().strip()
 if not re.fullmatch(r'checkgo_policy_test_\d+', DB):
     raise SystemExit('Not a disposable test DB')
 USER = '00000000-0000-0000-0000-000000000002'
 PREFIX = f"set role authenticated; select set_config('request.jwt.claim.sub','{USER}',false); "
 
 def sql(query, must_pass=True):
-    result = subprocess.run(['psql', '-X', '-h', '127.0.0.1', '-p', '55439', '-d', DB,
+    result = subprocess.run(['psql', '-X', '-h', os.environ.get('CHECKGO_TEST_DIR', '127.0.0.1'), '-p', '55439', '-d', DB,
                              '-v', 'ON_ERROR_STOP=1', '-Atq', '-c', PREFIX + query], text=True, capture_output=True)
     if must_pass and result.returncode:
         raise AssertionError(result.stderr)

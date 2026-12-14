@@ -14,7 +14,10 @@ export function analyzeProduct({ inventories, purchases, movements }) {
   const dates = movements.map(row => Date.parse(`${koreaDate(row.moved_at)}T00:00:00Z`)).sort((a, b) => a - b);
   let interval = 0;
   for (let i = 1; i < dates.length; i++) interval += (dates[i] - dates[i - 1]) / 86400000;
+  const pricedRows = priced.filter(row => row.unitCost != null);
+  const pricedQuantity = pricedRows.reduce((sum, row) => sum + Number(row.quantity), 0);
   return {
+    averagePurchasePrice: pricedQuantity > 0 ? pricedRows.reduce((sum, row) => sum + Number(row.line_total), 0) / pricedQuantity : null,
     stock, averageCost, unknownCost,
     purchaseCount: new Set(purchases.map(row => row.purchase_order_id)).size,
     usageCount: movements.length,

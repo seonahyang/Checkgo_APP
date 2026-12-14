@@ -380,6 +380,7 @@ export default function Layout({
 
       <ToastHost />
       <RegistrationPanel
+        key={isSidePanelOpen ? 'open' : 'closed'}
         drafts={registerDrafts}
         onDraftsUsed={onDraftsUsed}
         inventory={inventory}

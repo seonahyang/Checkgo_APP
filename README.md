@@ -252,3 +252,28 @@ npm run dev
 `.env.example`은 자리표시자이며 실제 인증 값은 별도로 설정해야 합니다.
 `supabase/maintenance/`는 수동 관리용입니다. 설치·배포 때 실행하지 마세요.
 **OCR 서버 CORS 재배포와 앱에서의 최종 OCR 구매 등록 검증은 미완료입니다.**
+
+## 발표 통합본 재현
+
+저장소 루트에서 Node 24와 npm을 사용합니다. 실제 .env.local과 서명 키, 빌드 결과물은 Git에 포함하지 않습니다.
+.env.example을 참고해 VITE_SUPABASE_URL과 VITE_SUPABASE_ANON_KEY에 대상 프로젝트의 URL과 공개용 키를 설정합니다.
+OCR은 웹의 VITE_RECEIPT_API_URL 및 앱의 VITE_NATIVE_RECEIPT_API_URL을 확인합니다.
+Vite 환경변수는 빌드할 때 반영됩니다. 운영 연결 전에 해당 DB에 20261211~12 마이그레이션 네 개가 적용됐는지 확인합니다.
+기존 운영 DB에 초기화 SQL이나 테스트 데이터를 실행하지 마세요.
+
+```sh
+npm ci
+npm run lint
+npm test
+npx playwright install chromium
+npm run test:browser
+npm run test:db
+npm run build
+npx cap sync android
+(cd android && ./gradlew assembleDebug)
+```
+
+브라우저 테스트는 5177 포트와 모의 API를 사용합니다. DB 테스트는 macOS/Linux에서 PostgreSQL 18의
+initdb, pg_ctl, psql, createdb 및 Python 3가 필요합니다. 임시 클러스터는 전용 Unix 소켓에서만 실행하고 종료합니다.
+Android는 JDK 21, Android SDK 및 ANDROID_HOME이 필요합니다. 웹은 dist, 테스트 APK는
+android/app/build/outputs/apk/debug/app-debug.apk에 생성됩니다. 공개 배포 전 실기기 검증과 서명 설정이 별도로 필요합니다.

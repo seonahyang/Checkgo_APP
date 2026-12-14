@@ -354,6 +354,10 @@ export default function App() {
     );
   }
    // 대시보드, 리스트 등 여러 화면에서 똑같은 Props를 반복해서 적지 않도록 객체로 묶어줍니다.
+  const registerShortage = items => {
+    setRegisterDrafts(items.map(toPurchaseDraft));
+    setIsSidePanelOpen(true);
+  };
   const layoutProps = {
     view,
     setView,
@@ -391,7 +395,7 @@ export default function App() {
           currentCategory={currentCategory}
           selectedPlace={selectedPlace} setView={setView}
           navigateTo={navigateTo}
-          onRegisterItems={items => { setRegisterDrafts(items.map(toPurchaseDraft)); setIsSidePanelOpen(true); }} />
+          onRegisterItems={registerShortage} />
       </Layout>
     );
   }
@@ -443,7 +447,7 @@ export default function App() {
   if (view === 'low-stock') {
     return (
       <Layout {...layoutProps}>
-        <LowStockPage selectedPlace={selectedPlace} places={places.filter(p=>!p.hidden_at)} refreshKey={ledgerRefreshKey} onChanged={async()=>{setLedgerRefreshKey(v=>v+1);await loadInventory();}}
+        <LowStockPage inventory={inventory} onRegisterItems={registerShortage} selectedPlace={selectedPlace} places={places.filter(p=>!p.hidden_at)} refreshKey={ledgerRefreshKey} onChanged={async()=>{setLedgerRefreshKey(v=>v+1);await loadInventory();}}
           onWishlistCreated={() => setWishlistRefreshKey(prev => prev + 1)} />
       </Layout>
     );

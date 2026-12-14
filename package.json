@@ -12,7 +12,10 @@
     "ios": "npm run cap:sync && cap run ios",
     "android": "npm run cap:sync && cap run android",
     "ios:open": "cap open ios",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "test": "node --test src/services/*.test.mjs",
+    "test:browser": "sh scripts/test-local-browser.sh",
+    "test:db": "sh scripts/test-local-db.sh"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -38,6 +41,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "playwright": "1.61.1",
     "postcss": "^8.5.8",
     "tailwindcss": "^4.2.2",
     "vite": "^8.0.1"

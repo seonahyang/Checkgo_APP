@@ -1,7 +1,7 @@
 // Run after policy-flow.js using Playwright browser_run_code_unsafe.
 async (page) => {
   await page.getByRole('button',{name:'캘린더',exact:true}).click();
-  await page.getByText('0.5g 사용',{exact:false}).waitFor();
+  await page.getByRole('heading',{name:/0.5g 사용/}).waitFor();
   await page.screenshot({path:'artifacts/20261212/mobile-calendar.png',animations:'disabled'});
   await page.getByRole('button',{name:'메뉴',exact:true}).click();
   await page.getByRole('button',{name:'장소 추가·관리',exact:true}).click();

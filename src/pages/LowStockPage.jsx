@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ShoppingCart } from 'lucide-react';
+import { stockForRegistration } from '../services/stockRules.js';
 import { policy } from '../services/policyClient.js';
 import { Confirm, PageTitle } from '../components/ui';
 import { showToast } from '../components/toast.js';
 
-export default function LowStockPage({ selectedPlace, places=[], refreshKey, onChanged, onWishlistCreated }) {
+export default function LowStockPage({ inventory, onRegisterItems, selectedPlace, places=[], refreshKey, onChanged, onWishlistCreated }) {
   const [scopePlace,setScopePlace]=useState(String(selectedPlace?.id||''));
   const [showExcluded,setShowExcluded]=useState(false);
   const [reload,setReload]=useState(0);
@@ -23,6 +24,9 @@ export default function LowStockPage({ selectedPlace, places=[], refreshKey, onC
   },[scope,scopePlace,showExcluded]);
   const rows=current?.rows||[];
   const selected=rows.filter(it=>picked.includes(it.inventory_id));
+  const drafts = selected.map(row => stockForRegistration(row, inventory));
+  const canRegister = drafts.length > 0 && drafts.every(item =>
+    item.placeId === selectedPlace?.id && item.unitVersion != null);
   const bulk='h-9 px-2.5 rounded-lg bg-[#F3F4F6] dark:bg-[#252525] text-xs font-bold text-gray-600 dark:text-gray-300 disabled:opacity-50';
   const change=async ids=>{setBusy(true);try{await policy.setLowStockExcluded(ids,!showExcluded);setPicked([]);setReload(v=>v+1);await onChanged?.();}catch(e){showToast(e.message);}finally{setBusy(false);}};
   const openWish=items=>{setWish(items);setBrands({});};
@@ -40,6 +44,12 @@ export default function LowStockPage({ selectedPlace, places=[], refreshKey, onC
       <button className={bulk} onClick={()=>setPicked(selected.length===rows.length?[]:rows.map(it=>it.inventory_id))}>전체선택</button>
       <button className={bulk} disabled={busy||!selected.length} onClick={()=>change(selected.map(it=>it.inventory_id))}>{showExcluded?'복원':'목록에서 제외'}</button>
     </div>
+    {!showExcluded && selected.length > 0 && (
+      <button className={bulk} disabled={busy || !canRegister}
+        onClick={() => onRegisterItems(drafts)}>
+        {canRegister ? '선택 상품 구매 등록' : '현재 장소의 재고만 선택해주세요'}
+      </button>
+    )}
     {current?.error&&<p role="alert" className="text-red-600 text-sm">{current.error}<button onClick={()=>setReload(v=>v+1)} className="underline ml-2">다시 시도</button></p>}
     {rows.map(it=><div key={it.inventory_id} className="flex items-center gap-2.5 rounded-2xl border border-[#E3E8F4] dark:border-[#333] py-2.5 pl-3 pr-1.5">
       <input type="checkbox" aria-label={`${it.name} 선택`} checked={picked.includes(it.inventory_id)} onChange={()=>setPicked(old=>old.includes(it.inventory_id)?old.filter(id=>id!==it.inventory_id):[...old,it.inventory_id])} className="w-[18px] h-[18px] accent-blue-600" />

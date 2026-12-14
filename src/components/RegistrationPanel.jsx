@@ -5,6 +5,7 @@ import { uploadReceipt } from '../receipt/receipt';
 import { createInventoryItems, ownedItems, pendingPurchase } from '../services/inventoryService';
 import { displayCategory } from '../services/policyClient.js';
 import { multiplyDecimals, sumMoney } from '../services/decimalMath.js';
+import { defaultRatio, suggestedQuantity } from '../services/stockRules.js';
 import { koreaDate } from '../services/ledgerMath.js';
 import {
   addNewProductWishlistItem,
@@ -21,7 +22,7 @@ export default function RegistrationPanel({
   onWishlistCreated,
   drafts,
   onDraftsUsed,
-
+  inventory = [],
 }) {
   const isWishlistMode = mode === 'wishlist';
   const [ownOptions,setOwnOptions]=useState([]);
@@ -106,7 +107,7 @@ export default function RegistrationPanel({
   const norm = value => String(value || '').replace(/\s/g, '');
   const pickSuggestion = (index, own) => {
     setItems(prev => prev.map((item, i) => i === index
-      ? { ...item, itemId:own.itemId,unitVersion:own.unitVersion,baseUnit:own.unit,conversionRatio:'1',separate:false,name:own.name,unit:own.unit,category:own.category }
+      ? { ...item, shortage:undefined,itemId:own.itemId,unitVersion:own.unitVersion,baseUnit:own.unit,conversionRatio:'1',separate:false,name:own.name,unit:own.unit,category:own.category }
       : item));
     setFocusedRow(null);
   };
@@ -307,7 +308,26 @@ export default function RegistrationPanel({
         if(matches.length===1 && !currentItem.separate) Object.assign(currentItem,{itemId:matches[0].itemId,unitVersion:matches[0].unitVersion,baseUnit:matches[0].unit,unit:matches[0].unit,conversionRatio:'1'});
       }
       if(field==='separate') {currentItem.itemId=null;currentItem.unitVersion=null;currentItem.baseUnit=null;}
-      if(field==='unit'){currentItem.unitTouched=true;currentItem.conversionRatio=value===currentItem.baseUnit?'1':'';}
+      if (['name','category','separate'].includes(field)) delete currentItem.shortage;
+      if (field === 'quantity') currentItem.quantityEdited = true;
+      if (field === 'unit') {
+        currentItem.unitTouched = true;
+        currentItem.conversionRatio = currentItem.baseUnit
+          ? defaultRatio(currentItem.baseUnit, value) : '';
+        currentItem.quantityEdited = false;
+      }
+      if (currentItem.shortage != null && !currentItem.quantityEdited &&
+          (field === 'unit' || field === 'conversionRatio')) {
+        currentItem.quantity = suggestedQuantity(currentItem.shortage, currentItem.unit, currentItem.conversionRatio);
+        if (!currentItem.payTyped) {
+          currentItem.lineTotal = '';
+          if (currentItem.quantity && currentItem.unitPrice) {
+            try {
+              currentItem.lineTotal = multiplyDecimals(currentItem.quantity, currentItem.unitPrice, 2);
+            } catch { /* Keep partial input editable. */ }
+          }
+        }
+      }
       if(field==='unitPrice'||(field==='quantity'&&!currentItem.payTyped)) {
         try{currentItem.lineTotal=multiplyDecimals(currentItem.quantity,currentItem.unitPrice,2);}catch{/* Incomplete input remains editable. */}
       }
@@ -470,6 +490,7 @@ export default function RegistrationPanel({
               {(() => {
                 const query = norm(item.name);
                 const same = ownOptions.find(own => own.itemId===item.itemId);
+                const existing = same && inventory.find(row => row.itemId === same.itemId && String(row.placeId) === String(selectedPlace?.id));
                 const suggestions = query && !same ? ownOptions.filter(own => norm(own.name).includes(query)).slice(0, 5) : [];
                 return (
                   <>
@@ -487,11 +508,13 @@ export default function RegistrationPanel({
                         </div>
                       )}
                     </div>
-                    {same && <p className="text-xs font-bold text-brand dark:text-blue-300">기본 재고 단위: {same.unit} · 환산한 수량으로 합산돼요</p>}
+                    {same && <p className="text-xs font-bold text-brand dark:text-blue-300">{existing ? `기존 재고 ${existing.quantity}${same.unit}에 환산한 수량이 더해져요` : `기본 재고 단위: ${same.unit} · 환산한 수량으로 합산돼요`}</p>}
                   </>
                 );
               })()}
 
+              {item.shortage != null && item.quantity === '0' &&
+                <p className="text-xs text-gray-500">부족분이 0입니다. 구매할 수량을 입력해주세요.</p>}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="col-span-1">
                   <InputGroup label="수량" type="number" placeholder="0" value={item.quantity} onChange={(e) => handleItemChange(index, 'quantity', e.target.value)} />

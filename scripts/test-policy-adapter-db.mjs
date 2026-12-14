@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createPolicyService } from '../src/services/policyService.js';
-const db=readFileSync('/private/tmp/checkgo-policy-last-db','utf8').trim();
+if (process.env.CHECKGO_TEST_DIR) assert.ok(process.env.CHECKGO_TEST_DIR.startsWith('/'));
+const db=readFileSync(`${process.env.CHECKGO_TEST_DIR || '/tmp'}/checkgo-policy-last-db`,'utf8').trim();
 assert.match(db,/^checkgo_policy_test_\d+$/);
 const uid='00000000-0000-0000-0000-000000000002';
 const quote=x=>`'${String(x).replaceAll("'","''")}'`;
-function query(sql){return execFileSync('psql',['-X','-h','127.0.0.1','-p','55439','-d',db,'-v','ON_ERROR_STOP=1','-Atq','-c',`begin;set role authenticated;select set_config('request.jwt.claim.sub','${uid}',true);${sql};commit;`],{encoding:'utf8'}).trim().split('\n').at(-1);}
+function query(sql){return execFileSync('psql',['-X','-h',process.env.CHECKGO_TEST_DIR || '127.0.0.1','-p','55439','-d',db,'-v','ON_ERROR_STOP=1','-Atq','-c',`begin;set role authenticated;select set_config('request.jwt.claim.sub','${uid}',true);${sql};commit;`],{encoding:'utf8'}).trim().split('\n').at(-1);}
 const api=createPolicyService({rpc:async(name,args)=>{
  assert.match(name,/^checkgo_[a-z_0-9]+$/);
  const params=Object.entries(args).map(([key,value])=>{

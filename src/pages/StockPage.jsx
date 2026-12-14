@@ -58,7 +58,18 @@ export default function StockPage({ inventory, inventoryError, currentCategory, 
       {action?.type === 'use' && (
         <Confirm title="사용하시겠습니까?" message={`${action.item.name} · 현재 ${action.item.quantity}${action.item.unit}`} busy={busy} onCancel={close}
           onConfirm={() => run(() => onConsumeItem(action.item, amount))}>
-          <label className="block text-sm mt-3">사용 수량 ({action.item.unit})<input aria-label="사용 수량" type="number" step="any" value={amount} onChange={e=>setAmount(e.target.value)} className={`${field} mt-1`} /></label>
+          <div className="flex items-end gap-2 mt-3">
+            <button aria-label="사용 개수 줄이기" className={`${softButton} w-11 h-11 shrink-0`}
+              disabled={busy || Number(amount) <= 1}
+              onClick={() => setAmount(String(Math.max(1, Number(amount) - 1)))}>−</button>
+            <label className="min-w-0 text-sm">사용 수량 ({action.item.unit})
+              <input aria-label="사용 수량" type="number" step="any" value={amount}
+                onChange={e => setAmount(e.target.value)} className={`${field} mt-1`} />
+            </label>
+            <button aria-label="사용 개수 늘리기" className={`${softButton} w-11 h-11 shrink-0`}
+              disabled={busy || Number(amount) >= action.item.quantity}
+              onClick={() => setAmount(String(Math.min(action.item.quantity, Number(amount) + 1)))}>+</button>
+          </div>
           {actionError&&<p role="alert" className="text-red-600 text-sm">{actionError}</p>}
         </Confirm>
       )}

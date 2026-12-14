@@ -2,7 +2,7 @@ import { createElement, useEffect, useState } from 'react';
 import { Apple, Package, Sparkles } from 'lucide-react';
 import { getPurchaseLedger, getMonthlyPurchaseTotal } from '../services/ledgerService';
 import { koreaDate } from '../services/ledgerMath';
-import { minimumOf } from '../services/stockRules';
+import { minimumOf, stockForRegistration } from '../services/stockRules';
 import { card, grayButton, primaryButton } from '../components/styles.js';
 
 import { policy } from '../services/policyClient.js';
@@ -42,7 +42,7 @@ export default function DashboardPage({ selectedPlace, inventory, inventoryError
     return () => { active = false; };
   }, [placeId, month, scope]);
 
-  const low = (current?.low||[]).map(row=>({...inventory.find(it=>it.id===row.inventory_id),id:row.inventory_id,itemId:row.item_id,name:row.name,placeId:row.place_id,unit:row.base_unit,quantity:Number(row.current_quantity),threshold:Number(row.threshold)}));
+  const low = (current?.low || []).map(row => stockForRegistration(row, inventory));
   const selected = low.filter(item => checked[item.id]);
   const missing = current?.purchases?.unknownCount || 0;
   const expense = current && !current.error

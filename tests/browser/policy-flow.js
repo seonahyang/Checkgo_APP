@@ -6,12 +6,15 @@ async (page) => {
   const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
   const enrichStock=r=>({...r,user_items:state.items.find(i=>i.id===r.item_id),places:state.places.find(p=>p.id===r.place_id)});
   const enrichPurchase=r=>({...r,products:{name:'우유'},purchase_orders:state.orders.find(o=>o.id===r.purchase_order_id)});
+  let loginSession;
   await page.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.hostname.endsWith('supabase.co')) throw new Error('Production request blocked');
     if(url.host!=='127.0.0.1:54321')return route.continue();
     const json=request.headers()['content-type']?.includes('application/json')&&request.postData()?JSON.parse(request.postData()):{};
     const reply=data=>route.fulfill({json:data,headers:{'Access-Control-Allow-Origin':'*'}});
+    if(url.pathname==='/auth/v1/logout') return reply({});
+    if(url.pathname==='/auth/v1/token') return reply(loginSession);
     if(url.pathname.startsWith('/auth/v1/user')) {if(request.method()==='PUT')Object.assign(user.user_metadata,json.data);return reply(user);}
     if(url.pathname.startsWith('/storage/v1/object/sign/')) {
       if(request.method()==='POST')return reply({signedURL:'/object/sign/profile-images/test.png?token=test'});
@@ -66,12 +69,26 @@ async (page) => {
   await page.goto('http://127.0.0.1:5177');
   await page.getByText('What do you').waitFor();
   await page.screenshot({path:'artifacts/20261212/mobile-home.png',animations:'disabled'});
-  await page.getByRole('button',{name:'상품 등록',exact:true}).last().click();
+  loginSession=await page.evaluate(()=>JSON.parse(localStorage.getItem('sb-127-auth-token')));
+  await page.getByRole('button',{name:'메뉴',exact:true}).click();
+  await page.getByText('로그아웃',{exact:true}).filter({visible:true}).click();
+  await page.getByLabel('이메일',{exact:true}).fill(user.email);
+  await page.getByLabel('비밀번호',{exact:true}).fill('test-only');
+  await page.getByRole('button',{name:'로그인',exact:true}).click();
+  await page.getByRole('button',{name:'본가 선택'}).click();
+  await page.getByText('0.5kg / 최소 1kg').click();
+  await page.getByRole('button',{name:'1개 상품 등록하기'}).click();
   const panel=page.getByRole('dialog',{name:'구매 등록'});
-  await panel.getByLabel('상품 이름',{exact:true}).fill('우유');
+  await panel.getByText(/기존 재고 0.5kg/).waitFor();
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='0.5','Missing shortage quantity');
   await panel.getByLabel('브랜드 (선택)',{exact:true}).fill('A');
+  await panel.getByLabel('구매 단위',{exact:true}).selectOption('g');
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='500','kg to g conversion');
   await panel.getByLabel('구매 단위',{exact:true}).selectOption('팩');
   await panel.getByLabel('1팩 = 몇 kg?').fill('0.25');
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='2','pack conversion');
+  await panel.getByLabel('수량',{exact:true}).fill('3');
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='3','manual quantity');
   await panel.getByLabel('수량',{exact:true}).fill('2');
   await panel.getByLabel('결제금액',{exact:true}).fill('2000');
   await page.screenshot({path:'artifacts/20261212/mobile-registration.png',animations:'disabled'});
@@ -96,12 +113,24 @@ async (page) => {
   await page.getByRole('button',{name:'환산하여 변경'}).click();
   await page.getByRole('button',{name:'사용',exact:true}).waitFor();
   await page.getByRole('button',{name:'사용',exact:true}).click();
+  await page.getByLabel('사용 개수 늘리기').click();
+  check(await page.getByLabel('사용 수량',{exact:true}).inputValue()==='2','Increment usage');
+  await page.getByLabel('사용 개수 줄이기').click();
+  check(await page.getByLabel('사용 수량',{exact:true}).inputValue()==='1','Decrement usage');
   await page.getByLabel('사용 수량',{exact:true}).fill('0.5');
   await page.getByRole('button',{name:'확인',exact:true}).click();
   await page.getByRole('dialog').filter({hasText:'사용하시겠습니까?'}).waitFor({state:'hidden'});
   check(state.calls.some(c=>c.name==='checkgo_consume_inventory_v2'&&c.args.p_quantity==='0.5'&&c.args.p_unit_version===2),'fractional consumption/unit version missing');
   await page.getByRole('button',{name:'홈',exact:true}).click();
   await page.getByRole('button',{name:/재고 부족.*전체 보기/}).click();
+  await page.getByLabel('우유 선택').check();
+  await page.getByRole('button',{name:'선택 상품 구매 등록'}).click();
+  await panel.waitFor();
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='0.5','1000g threshold minus 999.5g');
+  await panel.getByLabel('등록 닫기').click();
+  await page.getByRole('button',{name:'상품 등록',exact:true}).last().click();
+  check(await panel.getByLabel('수량',{exact:true}).inputValue()==='','normal purchase must start blank');
+  await panel.getByLabel('등록 닫기').click();
   await page.getByRole('button',{name:'우유 제외',exact:true}).click();
   await page.getByText('부족한 품목이 없어요').waitFor();
   await page.getByRole('button',{name:'제외한 품목 · 복원'}).click();
@@ -111,7 +140,7 @@ async (page) => {
   await page.screenshot({path:'artifacts/20261212/mobile-low-stock.png',animations:'disabled'});
   await page.getByRole('button',{name:'가계부',exact:true}).click();
   await page.getByRole('button',{name:'소비',exact:true}).click();
-  await page.getByText('0.5g 사용',{exact:false}).waitFor();
+  await page.getByText('우유 · 0.5g 사용',{exact:true}).waitFor();
   await page.screenshot({path:'artifacts/20261212/mobile-ledger.png',animations:'disabled'});
   check(state.errors.length===0,JSON.stringify(state.errors));
   return {rpcCalls:state.calls.map(c=>c.name),errors:state.errors,quantity:state.stock[0].current_quantity,url:page.url()};
