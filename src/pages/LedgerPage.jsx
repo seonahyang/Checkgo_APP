@@ -1,5 +1,5 @@
-import { Calendar } from 'lucide-react';
-import { PageTitle } from '../components/ui';
+import { Calendar, ChevronRight } from 'lucide-react';
+import { Dialog, PageTitle } from '../components/ui';
 import LedgerCalendar from '../components/LedgerCalendar.jsx';
 import { useEffect, useState } from 'react';
 import { getConsumptionLedger, getPurchaseLedger } from '../services/ledgerService.js';
@@ -9,6 +9,7 @@ const money = (value, unit = false) => value == null ? '원가 미확인' :
   `${Number(value).toLocaleString('ko-KR', { maximumFractionDigits: unit ? 6 : 2 })}원`;
 
 export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeView }) {
+  const [detailId, setDetailId] = useState(null);
   const [mode, setMode] = useState('purchase');
   const [month, setMonth] = useState(() => koreaDate().slice(0, 7));
   const [selectedDate, setSelectedDate] = useState(() => koreaDate());
@@ -43,6 +44,8 @@ export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeV
   const days = groupLedgerDays(rows);
 
   const visibleDays = calendar ? days.filter(day => day.date === selectedDate) : days;
+
+  const detail = calendar && visibleDays[0]?.entries.find(entry => entry.id === detailId);
 
   return (
     <section className="space-y-3.5" aria-label={calendar ? '가계부 캘린더' : '가계부'}>
@@ -88,7 +91,22 @@ export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeV
                 <span>{money(day.total)}{day.unknownCount > 0 ? ` · 미확인 ${day.unknownCount}건` : ''}</span>
               </div>
               <ul>
-                {day.entries.flatMap(entry => consuming
+                {calendar ? day.entries.map(entry => (
+                  <li key={entry.id} className="border-b last:border-0 border-gray-100 dark:border-gray-800">
+                    <button type="button" aria-haspopup="dialog" onClick={() => setDetailId(entry.id)}
+                      className="flex w-full items-center gap-2 px-3.5 py-4 text-left hover:bg-blue-50 dark:hover:bg-gray-800">
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <span className="block font-bold text-sm leading-6">
+                          {consuming ? `${entry.name} · ${entry.quantity}${entry.unit} 사용`
+                            : entry.items.map(item => `${item.name} ${item.quantity}${item.unit}`).join(' · ') || '품목 상세 없음'}
+                        </span>
+                        <span className="block mt-1 text-gray-500 dark:text-gray-400">{entry.place} · {consuming ? entry.category : entry.store}</span>
+                      </span>
+                      <span className="font-extrabold text-sm tabular-nums">{money(entry.amount)}</span>
+                      <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-gray-400" />
+                    </button>
+                  </li>
+                )) : day.entries.flatMap(entry => consuming
                   ? [{ key: entry.id, name: `${entry.name} · ${entry.quantity}${entry.unit} 사용`, amount: entry.amount, info: `${entry.place} · ${entry.category}` }]
                   : entry.items.length
                     ? entry.items.map(item => ({ key: `${entry.id}-${item.id}`, name: `${item.name} · ${item.quantity}${item.unit}`, amount: item.amount, info: `${entry.place} · ${entry.store}` }))
@@ -104,6 +122,57 @@ export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeV
           ))}
         </>
       )}
+      {detail && <TransactionDetail entry={detail} consuming={consuming} onClose={() => setDetailId(null)} />}
     </section>
+  );
+}
+
+function TransactionDetail({ entry, consuming, onClose }) {
+  const fields = [
+    [consuming ? '사용일' : '구매일', entry.date],
+    ['장소', entry.place],
+    ...(consuming ? [
+      ['상품명', entry.name],
+      ['사용 수량', `${entry.quantity}${entry.unit}`],
+      ['단위 원가', entry.unitCost == null ? '원가 미확인' : `${money(entry.unitCost, true)} / 1${entry.unit}`],
+    ] : [['구매처', entry.store]]),
+  ];
+  return (
+    <Dialog title={consuming ? '소비 상세' : '구매 상세'} onClose={onClose}>
+      <div className="text-sm [overflow-wrap:anywhere] tabular-nums">
+        <div className="rounded-2xl bg-brand p-4 text-white">
+          <p className="text-blue-100 font-bold">{consuming ? '사용한 재고의 원가' : '결제 총액'}</p>
+          <p className="mt-1 text-2xl font-extrabold">{money(entry.amount)}</p>
+        </div>
+        <dl className="my-4 space-y-3">
+          {fields.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3">
+              <dt className="shrink-0 text-gray-500 dark:text-gray-400">{label}</dt>
+              <dd className="text-right font-bold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {consuming ? entry.note?.trim() && (
+          <div className="rounded-xl bg-gray-50 dark:bg-gray-800 p-3">
+            <h3 className="font-bold">메모</h3>
+            <p className="mt-1 whitespace-pre-wrap">{entry.note}</p>
+          </div>
+        ) : <>
+          <h3 className="border-t dark:border-gray-700 pt-4 font-extrabold">구매 상품 {entry.items.length}건</h3>
+          {!entry.items.length && <p className="mt-2">품목 상세 없음</p>}
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+            {entry.items.map(item => (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-bold">{item.name}</p>
+                  <p className="mt-1 text-gray-500 dark:text-gray-400">{item.brand?.trim() || '브랜드 미입력'} · {item.quantity}{item.unit}</p>
+                </div>
+                <b>{money(item.amount)}</b>
+              </li>
+            ))}
+          </ul>
+        </>}
+      </div>
+    </Dialog>
   );
 }
