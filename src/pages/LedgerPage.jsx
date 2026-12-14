@@ -94,9 +94,9 @@ export default function LedgerPage({ refreshKey = 0, calendar = false, onChangeV
                     ? entry.items.map(item => ({ key: `${entry.id}-${item.id}`, name: `${item.name} · ${item.quantity}${item.unit}`, amount: item.amount, info: `${entry.place} · ${entry.store}` }))
                     : [{ key: entry.id, name: entry.store, amount: entry.amount, info: `${entry.place} · 품목 상세 없음` }]
                 ).map(line => (
-                  <li key={line.key} className="px-3.5 py-3">
-                    <div className="flex justify-between gap-3 text-sm font-extrabold"><h3>{line.name}</h3><span>{money(line.amount)}</span></div>
-                    <p className="mt-1 text-xs text-gray-500">{line.info}</p>
+                  <li key={line.key} className="px-3.5 py-4 [overflow-wrap:anywhere]">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-sm leading-6 font-extrabold"><h3 className="min-w-0 flex-1 basis-28 break-keep">{line.name}</h3><span className="ml-auto tabular-nums">{money(line.amount)}</span></div>
+                    <p className="mt-1.5 text-[13px] leading-5 text-gray-500">{line.info}</p>
                   </li>
                 ))}
               </ul>

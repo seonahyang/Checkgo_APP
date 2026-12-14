@@ -73,21 +73,25 @@ export default function DashboardPage({ selectedPlace, inventory, inventoryError
           ))}
         </div>
 
-        <section className={`${card} px-4 py-3`}>
-          <button onClick={() => setView('low-stock')} className="flex w-full items-center justify-between">
-            <b className="text-[13px]">재고 부족 <span className="text-brand dark:text-blue-300">{low.length}개</span></b>
+        <section className={`${card} px-4 py-4`}>
+          <button onClick={() => setView('low-stock')} className="flex w-full items-center justify-between pb-3">
+            <b className="text-[15px] leading-6">재고 부족 <span className="text-brand dark:text-blue-300">{low.length}개</span></b>
             <span className="text-xs text-gray-500">전체 보기 ›</span>
           </button>
           {!current ? <p role="status" className="py-3 text-sm text-gray-500">불러오는 중입니다.</p> : current.error ? <p className="py-3 text-sm text-gray-500">부족재고를 확인하지 못했습니다.</p> : low.length === 0 ? <p className="py-3 text-sm text-gray-500">부족한 품목이 없어요</p> : (
             <>
               {low.slice(0, 5).map(item => (
-                <label key={item.id} className="flex items-center gap-2.5 min-h-11 border-t border-[#E3E8F4] dark:border-[#333] cursor-pointer">
-                  <input type="checkbox" checked={!!checked[item.id]} onChange={() => setChecked(prev => ({ ...prev, [item.id]: !prev[item.id] }))} className="w-[18px] h-[18px] accent-blue-600" />
-                  <b className="flex-1 min-w-0 truncate text-sm">{item.name}</b>
-                  <span className="text-xs text-gray-500">{item.quantity}{item.unit} / 최소 {minimumOf(item)}{item.unit}</span>
+                <label key={item.id} className="flex items-center gap-2.5 py-4 border-t border-[#E3E8F4] dark:border-[#333] cursor-pointer">
+                  <input type="checkbox" checked={!!checked[item.id]} onChange={() => setChecked(prev => ({ ...prev, [item.id]: !prev[item.id] }))} className="w-[18px] h-[18px] shrink-0 accent-blue-600" />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
+                    <b className="min-w-0 flex-1 basis-20 break-keep text-[15px] leading-6">{item.name}</b>
+                    <span className="ml-auto min-w-0 text-right break-keep text-[13px] sm:text-sm font-medium leading-5 tabular-nums text-gray-600 dark:text-gray-300">
+                      {item.quantity}{item.unit} / 최소 {minimumOf(item)}{item.unit}
+                    </span>
+                  </span>
                 </label>
               ))}
-              <button disabled={!selected.length} onClick={() => onRegisterItems(selected)} className={`${selected.length ? primaryButton : grayButton} w-full h-11 text-[13px] mt-1.5`}>
+              <button disabled={!selected.length} onClick={() => onRegisterItems(selected)} className={`${selected.length ? primaryButton : grayButton} w-full min-h-11 py-2 text-sm mt-3`}>
                 {selected.length ? `${selected.length}개 상품 등록하기` : '구매한 품목을 체크하세요'}
               </button>
             </>

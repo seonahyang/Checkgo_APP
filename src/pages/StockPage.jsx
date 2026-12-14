@@ -38,18 +38,18 @@ export default function StockPage({ inventory, inventoryError, currentCategory, 
           <button onClick={onRegister} className="block mx-auto mt-3 text-sm font-extrabold text-brand dark:text-blue-300 underline">상품 등록하기</button>
         </div>
       )}
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {items.map(item => {
           const Icon = ICONS[item.category] || Package;
           return (
-            <li key={item.id} className={`${card} p-4 flex items-center gap-3`}>
+            <li key={item.id} className={`${card} min-w-0 p-3 sm:p-4 flex max-[380px]:flex-wrap items-center gap-2 sm:gap-3`}>
               <span className="w-11 h-11 shrink-0 rounded-2xl bg-blue-50 dark:bg-[#252B3D] flex items-center justify-center"><Icon size={22} className="text-brand dark:text-blue-300" /></span>
-              <button onClick={() => setAction({ type: 'detail', item })} aria-label={`${item.name} 상세 보기`} className="flex-1 min-w-0 text-left">
-                <b className="block truncate">{item.name}</b>
-                <span className="block text-xs text-gray-500 mt-1">{item.quantity}{item.unit}{item.latestUnitPrice ? ` · ${won(item.latestUnitPrice)}` : ''}</span>
+              <button onClick={() => setAction({ type: 'detail', item })} aria-label={`${item.name} 상세 보기`} className="flex-1 max-[380px]:basis-[calc(100%-3.5rem)] min-w-0 text-left">
+                <b className="block break-keep [overflow-wrap:anywhere] leading-snug">{item.name}</b>
+                <span className="block text-[13px] leading-5 [overflow-wrap:anywhere] text-gray-500 dark:text-gray-300 mt-1.5">{item.quantity}{item.unit}{item.latestUnitPrice ? ` · ${won(item.latestUnitPrice)}` : ''}</span>
               </button>
-              <button disabled={item.quantity <= 0} onClick={() => { setAmount(String(Math.min(1,item.quantity))); setAction({ type: 'use', item }); }} className={`${softButton} h-11 px-3 text-[13px] flex items-center gap-1 whitespace-nowrap`}><Minus size={16} />사용</button>
-              <button aria-label={`${item.name} 위시에 담기`} onClick={() => {setBrand('');setAction({ type: 'wish', item });}} className={`${softButton} w-11 h-11 flex items-center justify-center`}><ShoppingCart size={18} /></button>
+              <button disabled={item.quantity <= 0} onClick={() => { setAmount(String(Math.min(1,item.quantity))); setAction({ type: 'use', item }); }} className={`${softButton} h-11 px-3 max-[380px]:ml-auto text-[13px] flex items-center gap-1 whitespace-nowrap`}><Minus size={16} />사용</button>
+              <button aria-label={`${item.name} 위시에 담기`} onClick={() => {setBrand('');setAction({ type: 'wish', item });}} className={`${softButton} w-11 h-11 shrink-0 flex items-center justify-center`}><ShoppingCart size={18} /></button>
             </li>
           );
         })}

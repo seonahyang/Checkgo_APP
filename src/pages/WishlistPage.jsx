@@ -5,8 +5,8 @@ import { Confirm, Dialog, PageTitle } from '../components/ui';
 import { softButton } from '../components/styles.js';
 import { showToast } from '../components/toast.js';
 
-const columns = 'grid grid-cols-[30px_minmax(0,1fr)_64px_32px] items-center gap-x-1.5 px-2.5';
-const bulk = 'h-7 px-2.5 rounded-lg bg-[#F3F4F6] dark:bg-[#252525] text-xs font-bold text-[#6B7280] dark:text-gray-300 active:text-brand disabled:opacity-50';
+const columns = 'grid grid-cols-[28px_minmax(0,1fr)_52px_36px] sm:grid-cols-[36px_minmax(0,1fr)_80px_40px] items-center gap-x-2 px-2 sm:px-3';
+const bulk = 'min-h-9 px-3 rounded-lg bg-[#F3F4F6] dark:bg-[#252525] text-xs font-bold text-[#6B7280] dark:text-gray-300 active:text-brand disabled:opacity-50';
 
 
 export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
@@ -41,7 +41,7 @@ export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
     finally { setBusy(false); setRemoving(null); }
   };
 
-  const chip = on => `h-11 px-3 rounded-full text-xs font-bold whitespace-nowrap border ${on ? 'bg-brand border-brand text-white' : 'border-[#E3E8F4] dark:border-[#333] text-gray-500'}`;
+  const chip = on => `min-h-11 max-w-full px-3 py-2 rounded-full text-xs font-bold [overflow-wrap:anywhere] border ${on ? 'bg-brand border-brand text-white' : 'border-[#E3E8F4] dark:border-[#333] text-gray-500'}`;
 
   return (
     <div className="space-y-3.5">
@@ -53,7 +53,7 @@ export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
         <button aria-pressed={!places.length} onClick={() => setPlaces([])} className={chip(!places.length)}>전체</button>
         {PLACES.map(place => <button key={place.id} aria-pressed={places.includes(place.id)} onClick={() => setPlaces(toggle(places, place.id))} className={chip(places.includes(place.id))}>{place.name}</button>)}
       </div>
-      <div className="flex items-center gap-1.5 !my-1.5">
+      <div className="flex items-center gap-2 !my-3">
         <span className="flex-1 text-[13px] font-bold text-gray-500">총 {rows.length}개</span>
         <button onClick={() => setPicked(allSelected ? [] : rows.map(row => row.id))} className={bulk}>{allSelected ? '선택 해제' : '전체선택'}</button>
         <button disabled={!selected.length} onClick={() => setRemoving(selected)} className={bulk}>삭제</button>
@@ -62,13 +62,16 @@ export default function WishlistPage({ PLACES, wishlistRefreshKey, onAdd }) {
         <p role="alert" className="text-sm text-red-600">{error} <button className="underline" onClick={() => setReload(v => v + 1)}>다시 시도</button></p>
       ) : !items ? <p role="status" className="text-sm text-gray-500">불러오는 중입니다.</p> : (
         <div className="rounded-2xl border border-[#E3E8F4] dark:border-[#333] overflow-hidden">
-          <div className={`${columns} h-6 text-[10px] font-bold text-gray-500 bg-[#F6F7FB] dark:bg-[#1E1E1E]`}><span>선택</span><span>상품</span><span>장소</span><span /></div>
+          <div className={`${columns} py-2.5 text-center text-xs font-bold text-gray-500 bg-[#F6F7FB] dark:bg-[#1E1E1E]`}><span>선택</span><span className="text-left">상품</span><span>장소</span><span /></div>
           {rows.map(item => (
-            <div key={item.id} className={`${columns} min-h-11 border-t border-[#E3E8F4] dark:border-[#333]`}>
-              <input type="checkbox" aria-label={`${item.name} 선택`} checked={picked.includes(item.id)} onChange={() => setPicked(toggle(picked, item.id))} className="w-[18px] h-[18px] accent-blue-600" />
-              <span className="min-w-0 leading-tight"><button aria-label={`${item.name} 브랜드 수정`} onClick={()=>setEditing({...item})} className="block max-w-full truncate text-[13px] font-bold text-left">{item.name}</button><span className="block text-[11px] text-gray-500">{item.brand||'브랜드 미지정'}{item.brandSource==='legacy_product_unverified'?' · 확인 필요':''}<br />{item.price!=null?`예상 ${Number(item.price).toLocaleString()}원 · `:''}{item.shop||item.category}</span></span>
-              <span className="text-[11px] font-bold leading-snug break-keep text-brand dark:text-blue-300">{item.placeName}{item.hiddenPlace?' (숨김)':''}</span>
-              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="w-7 h-8 flex items-center justify-center text-gray-500"><X size={14} /></button>
+            <div key={item.id} className={`${columns} py-4 border-t border-[#E3E8F4] dark:border-[#333]`}>
+              <input type="checkbox" aria-label={`${item.name} 선택`} checked={picked.includes(item.id)} onChange={() => setPicked(toggle(picked, item.id))} className="justify-self-center w-[18px] h-[18px] accent-blue-600" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <button aria-label={`${item.name} 브랜드 수정`} onClick={()=>setEditing({...item})} className="block max-w-full text-[15px] leading-[1.45] font-extrabold text-left break-keep">{item.name}</button>
+                <span className="mt-1 block text-[13px] leading-5 text-gray-600 dark:text-gray-300">{item.brand||'브랜드 미지정'}{item.brandSource==='legacy_product_unverified'?' · 확인 필요':''}<br />{item.price!=null?`예상 ${Number(item.price).toLocaleString()}원 · `:''}{item.shop||item.category}</span>
+              </span>
+              <span className="text-center text-[13px] font-bold leading-5 break-keep [overflow-wrap:anywhere] text-brand dark:text-blue-300">{item.placeName}{item.hiddenPlace?' (숨김)':''}</span>
+              <button aria-label={`${item.name} 삭제`} onClick={() => setRemoving([item.id])} className="w-full h-11 flex items-center justify-center text-gray-500"><X size={16} /></button>
             </div>
           ))}
           {rows.length === 0 && <p className="py-10 text-center text-sm text-gray-500">담은 상품이 없어요</p>}
