@@ -19,8 +19,7 @@ import { addWishlistItem } from '../services/wishlistService';
       try {
         await addWishlistItem({
           placeId: item.placeId,
-          productId: item.productId,
-          desiredQuantity: 1,
+          itemId: item.itemId, brand: item.brand, name:item.name, price:item.latestUnitPrice, shop:item.shop,
         });
         alert('위시리스트에 추가했습니다!');
       } catch (error) {

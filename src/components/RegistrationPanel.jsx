@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Camera, Sparkles, ImagePlus, Trash2, Plus } from 'lucide-react';
+import { X, Camera, Plus } from 'lucide-react';
+import { showToast } from './toast.js';
 import { uploadReceipt } from '../receipt/receipt';
-import { createInventoryItems } from '../services/inventoryService';
+import { createInventoryItems, ownedItems, pendingPurchase } from '../services/inventoryService';
+import { displayCategory } from '../services/policyClient.js';
+import { multiplyDecimals, sumMoney } from '../services/decimalMath.js';
 import { koreaDate } from '../services/ledgerMath.js';
 import {
   addNewProductWishlistItem,
@@ -16,7 +19,32 @@ export default function RegistrationPanel({
   mode = 'inventory',
   onInventoryCreated,
   onWishlistCreated,
+  drafts,
+  onDraftsUsed,
+
 }) {
+  const isWishlistMode = mode === 'wishlist';
+  const [ownOptions,setOwnOptions]=useState([]);
+  const [formError,setFormError]=useState('');
+  useEffect(()=>{
+    if(!isOpen)return;
+    let active=true;
+    Promise.all([ownedItems(),pendingPurchase()]).then(([rows,pending])=>{
+      if(!active)return;
+      const options=rows.map(it=>({id:it.id,itemId:it.id,name:it.name,unit:it.base_unit,baseUnit:it.base_unit,unitVersion:it.unit_version,category:displayCategory(it.categories?.name)}));
+      setOwnOptions(options);
+      if(!pending) setItems(prev=>prev.map(line=>{
+        if(line.itemId||line.separate)return line;
+        const matches=options.filter(it=>it.name===line.name.trim()&&it.category===line.category);
+        if(matches.length!==1)return line;
+        const own=matches[0],unit=line.unitTouched?line.unit:own.unit;
+        return {...line,itemId:own.itemId,unitVersion:own.unitVersion,baseUnit:own.unit,unit,conversionRatio:unit===own.unit?'1':''};
+      }));
+      if(pending && !isWishlistMode){setItems(pending.items.map((it,i)=>({...it,id:`pending-${i}`})));setCommonData(pending.commonData);setFormError('결과를 확인하지 못한 구매 요청을 복원했습니다. 원래 장소에서 다시 저장해 결과를 확인해주세요.');}
+    }).catch(e=>{if(active)setFormError(e.message);});
+    return()=>{active=false;};
+  },[isOpen,isWishlistMode]);
+  const [focusedRow, setFocusedRow] = useState(null);
   const receiptInputRef = useRef(null);
   const submittingRef = useRef(false);
   const videoRef = useRef(null);
@@ -28,7 +56,7 @@ export default function RegistrationPanel({
   const [autoRegister, setAutoRegister] = useState(false);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState('');
-  const isWishlistMode = mode === 'wishlist';
+
   const [wishlistPlaces, setWishlistPlaces] = useState([]);
   const [wishlistForm, setWishlistForm] = useState({
     placeId: '',
@@ -36,7 +64,7 @@ export default function RegistrationPanel({
     brand: '',
     category: '식료품',
     unit: '개',
-    desiredQuantity: '1',
+    price: '', shop: '',
   });
   
   const [commonData, setCommonData] = useState({
@@ -66,6 +94,22 @@ export default function RegistrationPanel({
       category: currentCategory,
     })));
   }, [currentCategory, isOpen, isWishlistMode]);
+
+  // 홈·재고 부족에서 고른 품목을 입력칸에 채운다.
+  useEffect(() => {
+    if (!isOpen || isWishlistMode || !drafts?.length) return;
+    setItems(drafts.map((draft, index) => ({ ...draft, id: Date.now() + index })));
+    setReceiptFile(null);
+    onDraftsUsed?.();
+  }, [isOpen, isWishlistMode, drafts, onDraftsUsed]);
+
+  const norm = value => String(value || '').replace(/\s/g, '');
+  const pickSuggestion = (index, own) => {
+    setItems(prev => prev.map((item, i) => i === index
+      ? { ...item, itemId:own.itemId,unitVersion:own.unitVersion,baseUnit:own.unit,conversionRatio:'1',separate:false,name:own.name,unit:own.unit,category:own.category }
+      : item));
+    setFocusedRow(null);
+  };
 
   useEffect(() => {
     if (!isOpen || !isWishlistMode) return;
@@ -188,8 +232,8 @@ export default function RegistrationPanel({
             selectedPlace,
             receiptFile: file,
           });
-          await onInventoryCreated?.(selectedPlace);
-          alert(`${formattedItems.length}개의 물품을 카테고리별로 자동 등록했습니다!`);
+          try {await onInventoryCreated?.(selectedPlace);} catch {showToast('저장은 완료됐습니다. 목록을 새로고침해주세요.');}
+          showToast(`${formattedItems.length}개 상품이 등록됐어요`);
           resetForm();
           onClose();
           return;
@@ -256,26 +300,17 @@ export default function RegistrationPanel({
     setItems(prevItems => {
       const newItems = [...prevItems]; 
       const currentItem = { ...newItems[index], [field]: value };
-      const qty = Number(currentItem.quantity) || 0;
-      const unitPrice = Number(currentItem.unitPrice) || 0;
-      const lineTotal = Number(currentItem.lineTotal) || 0;
-      
-      if (field === 'lineTotal' && qty > 0) {
-        currentItem.unitPrice = Math.round(lineTotal / qty).toString();
+      if(field==='lineTotal')currentItem.payTyped=true;
+      if(field==='name'||field==='category') {
+        const matches=ownOptions.filter(it=>it.name===currentItem.name.trim()&&it.category===currentItem.category);
+        currentItem.itemId=null;currentItem.unitVersion=null;currentItem.baseUnit=null;
+        if(matches.length===1 && !currentItem.separate) Object.assign(currentItem,{itemId:matches[0].itemId,unitVersion:matches[0].unitVersion,baseUnit:matches[0].unit,unit:matches[0].unit,conversionRatio:'1'});
       }
-
-      if (field === 'unitPrice' && qty > 0) {
-        currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
+      if(field==='separate') {currentItem.itemId=null;currentItem.unitVersion=null;currentItem.baseUnit=null;}
+      if(field==='unit'){currentItem.unitTouched=true;currentItem.conversionRatio=value===currentItem.baseUnit?'1':'';}
+      if(field==='unitPrice'||(field==='quantity'&&!currentItem.payTyped)) {
+        try{currentItem.lineTotal=multiplyDecimals(currentItem.quantity,currentItem.unitPrice,2);}catch{/* Incomplete input remains editable. */}
       }
-
-      if (field === 'quantity' && qty > 0) {
-        if (lineTotal > 0) {
-          currentItem.unitPrice = Math.round(lineTotal / qty).toString();
-        } else if (unitPrice > 0) {
-          currentItem.lineTotal = (Math.round(qty * unitPrice * 100) / 100).toString();
-        }
-      }
-
       newItems[index] = currentItem;
       
       return newItems;
@@ -319,8 +354,8 @@ export default function RegistrationPanel({
 
     try {
       await createInventoryItems({ items, commonData, selectedPlace, receiptFile });
-      await onInventoryCreated?.(selectedPlace);
-      alert(`${items.length}개의 물품 등록 완료!`);
+      try {await onInventoryCreated?.(selectedPlace);} catch {showToast('저장은 완료됐습니다. 목록을 새로고침해주세요.');}
+      showToast('상품이 등록됐어요');
       resetForm();
       onClose();
     } catch (error) {
@@ -333,10 +368,11 @@ export default function RegistrationPanel({
   };
 
   const handleWishlistFormChange = (field, value) => {
-    setWishlistForm(prev => ({ ...prev, [field]: value }));
+    setWishlistForm(prev => ({ ...prev, [field]: value, ...(['name','category'].includes(field)?{itemId:null,unitVersion:null}:{}) }));
   };
 
   const handleRegisterWishlist = async () => {
+    if (submittingRef.current) return;
     if (!wishlistForm.placeId) {
       alert('장소를 선택해주세요.');
       return;
@@ -348,16 +384,17 @@ export default function RegistrationPanel({
     }
 
     setIsSubmitting(true);
+    submittingRef.current=true;
 
     try {
       await addNewProductWishlistItem(wishlistForm);
       await onWishlistCreated?.();
-      alert('위시리스트에 추가했습니다!');
+      showToast('위시에 담겼습니다');
       setWishlistForm(prev => ({
         ...prev,
         name: '',
         brand: '',
-        desiredQuantity: '1',
+        price: '', shop: '',
       }));
       onClose();
     } catch (error) {
@@ -369,30 +406,29 @@ export default function RegistrationPanel({
     }
   };
 
-  const grandTotal = items.reduce((sum, item) => sum + (Number(item.lineTotal) || 0), 0);
+  let grandTotal='0';try{grandTotal=sumMoney(items.map(item=>item.lineTotal||'0'));}catch{/* Show editable invalid input; save performs strict validation. */}
 
   return (
-    <div className={`safe-overlay fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+    <div inert={!isOpen || undefined} aria-hidden={!isOpen} role="dialog" aria-label={isWishlistMode?'위시리스트 등록':'구매 등록'} className={`safe-overlay fixed inset-y-0 right-0 w-full md:w-[500px] bg-white dark:bg-[#181818] shadow-[0_0_50px_rgba(0,0,0,0.1)] dark:shadow-none z-50 transform transition-transform duration-500 ease-in-out border-l border-gray-100 dark:border-[#2F2F2F] flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
 
-      <div className="flex items-center justify-between p-8 pb-4 border-b border-gray-50 dark:border-[#2F2F2F] flex-shrink-0">
+      <div className="flex items-center justify-between px-5 py-[18px] bg-brand text-white flex-shrink-0">
         <div>
-          <h2 className="text-2xl font-black tracking-tight">
-            {isWishlistMode ? '위시리스트 상품 등록' : '품목 스마트 등록'}
+          <h2 className="text-xl font-extrabold">
+            {isWishlistMode ? '위시리스트 상품 등록' : '상품 등록'}
           </h2>
-          <p className="text-xs text-gray-400 font-medium mt-1 uppercase tracking-widest">
-            {isWishlistMode ? 'New Wishlist Entry' : 'New Inventory Entry'}
-          </p>
         </div>
-        <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-full transition-all active:scale-90">
-          <X size={24} className="text-gray-400 hover:text-black dark:hover:text-white" />
+        <button data-native-back={isOpen ? "40" : undefined} aria-label="등록 닫기" onClick={onClose} className="w-11 h-11 flex items-center justify-center">
+          <X size={22} />
         </button>
       </div>
       
       {/* 프로필 표시 영역 싹 지움! 아주 깔끔해졌습니다! */}
 
-      <div className="p-8 overflow-y-auto flex-1 space-y-8 custom-scrollbar">
+      <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-3.5 custom-scrollbar">
         {isWishlistMode ? (
           <WishlistRegisterForm
+            suggestions={ownOptions}
+            onPick={own=>setWishlistForm(prev=>({...prev,itemId:own.itemId,unitVersion:own.unitVersion,name:own.name,category:own.category,unit:own.unit}))}
             places={wishlistPlaces}
             form={wishlistForm}
             isSubmitting={isSubmitting}
@@ -405,104 +441,74 @@ export default function RegistrationPanel({
         
         <input type="file" accept="image/*" className="hidden" ref={receiptInputRef} onChange={handleReceiptUpload} />
 
-        <div className={`p-10 border-3 border-dashed rounded-[2rem] flex flex-col items-center justify-center gap-4 transition-all shadow-sm relative overflow-hidden ${isScanning ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-900/20' : 'border-gray-100 dark:border-gray-800 hover:border-blue-400 hover:bg-blue-50/20 dark:hover:bg-blue-900/10 group'}`}>
-          {isScanning ? (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-blue-600 flex items-center justify-center text-white shadow-xl animate-pulse">
-                <Sparkles size={32} className="animate-spin-slow" />
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-black text-blue-600 dark:text-blue-400">AI가 영수증을 분석 중입니다...</p>
-                <p className="text-[11px] mt-1 font-medium text-gray-500">잠시만 기다려주세요</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="w-16 h-16 rounded-[1.5rem] bg-gray-50 dark:bg-gray-800 flex items-center justify-center transition-all shadow-xl group-hover:scale-110">
-                <Camera size={32} className="text-gray-400 dark:text-gray-500" />
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-black text-gray-600 dark:text-gray-300">영수증 촬영/업로드</p>
-                <p className="text-[11px] mt-1 font-medium text-gray-500">한 장의 영수증에서 다수의 물품을 읽어냅니다</p>
-              </div>
-              <div className="flex gap-3 mt-2 z-10">
-                <button type="button" onClick={handleCameraClick} disabled={isScanning} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-500/20 active:scale-95">
-                  <Camera size={14} /> 바로 촬영
-                </button>
-                <button type="button" onClick={handleOcrClick} disabled={isScanning} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-60 transition-all shadow-sm active:scale-95">
-                  <ImagePlus size={14} /> 갤러리
-                </button>
-              </div>
-            </>
-          )}
+        <div className="rounded-[20px] border border-[#E3E8F4] dark:border-gray-800 p-5 text-center">
+          <Camera size={32} className="mx-auto text-brand dark:text-blue-300" />
+          <p className="font-extrabold mt-2 mb-3.5">{isScanning ? 'AI가 영수증을 분석 중입니다...' : '영수증으로 한 번에 등록'}</p>
+          <div className="flex gap-2.5">
+            <button type="button" onClick={handleCameraClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-brand text-white font-bold disabled:opacity-60">바로 촬영</button>
+            <button type="button" onClick={handleOcrClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-blue-50 dark:bg-[#252B3D] text-brand dark:text-blue-300 font-bold disabled:opacity-60">갤러리</button>
+          </div>
+          <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-gray-500">
+            <input type="checkbox" disabled checked={autoRegister} onChange={(event) => setAutoRegister(event.target.checked)} className="w-4 h-4 accent-blue-600" />
+            분석 후 자동 등록
+          </label>
         </div>
 
-        <label className="flex items-center justify-between gap-4 px-5 py-4 bg-blue-50/60 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl cursor-pointer">
-          <div>
-            <p className="text-sm font-black text-blue-700 dark:text-blue-300">분석 후 자동 등록</p>
-            <p className="text-[11px] mt-1 font-medium text-blue-500/80 dark:text-blue-300/70">
-              품목을 식료품·생필품·화장품으로 분류해 바로 저장합니다.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            checked={autoRegister}
-            onChange={(event) => setAutoRegister(event.target.checked)}
-            className="w-5 h-5 accent-blue-600 flex-shrink-0"
-          />
-        </label>
+        <b className="block">직접 입력</b>{formError&&<p role="alert" className="text-sm text-red-600">{formError}</p>}
 
-        <div className="p-6 bg-gray-50 dark:bg-gray-900/50 rounded-3xl border border-gray-100 dark:border-gray-800 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles size={16} className="text-blue-500" />
-            <h3 className="font-black text-sm tracking-tight">영수증 공통 정보</h3>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <InputGroup label="구매 쇼핑몰(스토어)" placeholder="예: 이마트" value={commonData.shop} onChange={(e) => handleCommonChange('shop', e.target.value)} />
-            <InputGroup label="구매 일자" type="date" value={commonData.purchasedAt} onChange={(e) => handleCommonChange('purchasedAt', e.target.value)} />
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-black text-sm tracking-tight flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-500 rounded-full"></span> 등록할 물품 목록 ({items.length}개)
-            </h3>
-          </div>
-
+        <div className="space-y-3.5">
           {items.map((item, index) => (
-            <div key={item.id} className="relative p-6 border-2 border-gray-100 dark:border-gray-800 rounded-3xl space-y-5 bg-white dark:bg-transparent group">
-              
-              {items.length > 1 && (
-                <button 
-                  onClick={() => removeItem(index)} 
-                  className="absolute top-4 right-4 p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-                >
-                  <Trash2 size={18} />
-                </button>
-              )}
+            <div key={item.id} className="p-3 border border-[#E3E8F4] dark:border-gray-800 rounded-[18px] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-extrabold text-brand dark:text-blue-300">품목 {index + 1}</span>
 
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <InputGroup label="브랜드 (선택)" placeholder="예: N사" value={item.brand} onChange={(e) => handleItemChange(index, 'brand', e.target.value)} />
-                <InputGroup label="상품 이름" placeholder="예: 닭가슴살" value={item.name} onChange={(e) => handleItemChange(index, 'name', e.target.value)} />
+                {items.length > 1 && (
+                  <button type="button" aria-label="품목 삭제" onClick={() => removeItem(index)} className="w-8 h-7 text-lg text-gray-500">×</button>
+                )}
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              {(() => {
+                const query = norm(item.name);
+                const same = ownOptions.find(own => own.itemId===item.itemId);
+                const suggestions = query && !same ? ownOptions.filter(own => norm(own.name).includes(query)).slice(0, 5) : [];
+                return (
+                  <>
+                    <div className="relative grid grid-cols-2 gap-2.5" onFocus={() => setFocusedRow(item.id)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedRow(null); }}>
+                      <InputGroup label="상품 이름" placeholder="예: 닭가슴살" value={item.name} onChange={(e) => handleItemChange(index, 'name', e.target.value)} />
+                      <InputGroup label="브랜드 (선택)" placeholder="예: N사" value={item.brand} onChange={(e) => handleItemChange(index, 'brand', e.target.value)} />
+                      {focusedRow === item.id && suggestions.length > 0 && (
+                        <div role="listbox" aria-label="기존 품목" className="absolute left-0 right-0 top-full z-10 mt-1 rounded-2xl border border-[#E3E8F4] dark:border-[#333] bg-white dark:bg-[#222] shadow-xl overflow-hidden">
+                          {suggestions.map(own => (
+                            <button type="button" role="option" aria-selected="false" key={own.id} onClick={() => pickSuggestion(index, own)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+                              <b className="text-sm">{own.name}</b>
+                              <span className="text-xs text-gray-500">{[own.brand, own.category, `기본 단위 ${own.unit}`].filter(Boolean).join(' · ')}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {same && <p className="text-xs font-bold text-brand dark:text-blue-300">기본 재고 단위: {same.unit} · 환산한 수량으로 합산돼요</p>}
+                  </>
+                );
+              })()}
+
+              <div className="grid grid-cols-3 gap-2.5">
                 <div className="col-span-1">
                   <InputGroup label="수량" type="number" placeholder="0" value={item.quantity} onChange={(e) => handleItemChange(index, 'quantity', e.target.value)} />
                 </div>
-                <div className="col-span-1 space-y-2">
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">단위</label>
-                  <select value={item.unit} onChange={(e) => handleItemChange(index, 'unit', e.target.value)} className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold transition-all">
+                <div className="col-span-1 min-w-0">
+                  <label className="block mb-1.5 text-xs font-bold text-gray-500">단위</label>
+                  <select aria-label="구매 단위" value={item.unit} onChange={(e) => handleItemChange(index, 'unit', e.target.value)} className="w-full h-12 px-3 text-[15px] rounded-[14px] border border-[#E3E8F4] bg-white dark:bg-[#2A2A2A] dark:border-gray-700">
                     <option>개</option>
                     <option>팩</option>
                     <option>g</option>
-                    <option>ml</option>
+                    <option>ml</option><option>kg</option><option>L</option><option>봉</option><option>롤</option>
+                    {!['개', '팩', 'g', 'ml','kg','L','봉','롤'].includes(item.unit) && <option>{item.unit}</option>}
                   </select>
                 </div>
-                <div className="col-span-1 space-y-2">
-                  <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">카테고리</label>
-                  <select value={item.category} onChange={(e) => handleItemChange(index, 'category', e.target.value)} className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold transition-all">
+                <div className="col-span-1 min-w-0">
+                  <label className="block mb-1.5 text-xs font-bold text-gray-500">카테고리</label>
+                  <select aria-label="품목 카테고리" value={item.category} onChange={(e) => handleItemChange(index, 'category', e.target.value)} className="w-full h-12 px-3 text-[15px] rounded-[14px] border border-[#E3E8F4] bg-white dark:bg-[#2A2A2A] dark:border-gray-700">
                     <option>식료품</option>
                     <option>생필품</option>
                     <option>화장품</option>
@@ -510,43 +516,47 @@ export default function RegistrationPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pb-2">
-                <InputGroup label="개당 가격(단가)" type="number" placeholder="₩ 0" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
-                <InputGroup label="품목 결제금액 (할인 반영)" type="number" placeholder="₩ 0" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
+              {item.baseUnit && item.unit!==item.baseUnit && <div className="rounded-xl bg-blue-50 dark:bg-gray-800 p-3 space-y-2">
+                <InputGroup label={`1${item.unit} = 몇 ${item.baseUnit}?`} type="number" value={item.conversionRatio||''} onChange={e=>handleItemChange(index,'conversionRatio',e.target.value)} />
+                <p className="text-xs text-gray-500">{(()=>{try{return `환산 재고: ${multiplyDecimals(item.quantity,item.conversionRatio)}${item.baseUnit}`;}catch{return '환산 비율을 입력해주세요.';}})()}</p>
+              </div>}
+              <label className="flex items-center gap-2 text-xs text-gray-500"><input type="checkbox" checked={!!item.separate} onChange={e=>handleItemChange(index,'separate',e.target.checked)} />환산할 수 없는 별도 품목으로 등록</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <InputGroup label="구매 단위당 가격" type="number" placeholder="0원" value={item.unitPrice} onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)} />
+                <InputGroup label="결제금액" type="number" placeholder="0원" value={item.lineTotal} onChange={(e) => handleItemChange(index, 'lineTotal', e.target.value)} />
               </div>
             </div>
           ))}
 
           <button 
             onClick={addItem}
-            className="w-full py-4 border-2 border-dashed border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-bold rounded-3xl hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-blue-500 hover:border-blue-200 transition-all flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-[14px] border border-dashed border-[#D1D5DB] bg-[#F3F4F6] dark:bg-[#252525] text-[#4B5563] dark:text-gray-300 font-extrabold flex items-center justify-center gap-2"
           >
             <Plus size={18} />
-            <span>품목 수동 추가</span>
+            <span>품목 추가</span>
           </button>
-        </div>
-
-        <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
-          <div className="flex justify-between items-end mb-6 px-2">
-            <span className="text-sm font-black text-gray-400">품목 결제금액 합계</span>
-            <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tracking-tighter">₩ {grandTotal.toLocaleString()}</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <button onClick={onClose} className="py-4 bg-gray-50 dark:bg-gray-800 text-gray-500 font-black rounded-2xl hover:bg-gray-100 transition-all text-sm uppercase tracking-widest">Cancel</button>
-            <button 
-              onClick={handleRegisterAll}
-              disabled={isSubmitting}
-              className="py-4 bg-blue-600 text-white rounded-2xl font-black hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-xl shadow-blue-500/20 text-sm uppercase tracking-widest"
-            >
-              {isSubmitting ? '저장 중...' : 'Supabase에 저장'}
-            </button>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <InputGroup label="구매처 (선택)" placeholder="예: 이마트" value={commonData.shop} onChange={(e) => handleCommonChange('shop', e.target.value)} />
+            <InputGroup label="구매 일자" type="date" value={commonData.purchasedAt} onChange={(e) => handleCommonChange('purchasedAt', e.target.value)} />
           </div>
         </div>
 
           </>
         )}
       </div>
+
+      {!isWishlistMode && (
+        <div className="shrink-0 border-t border-[#E3E8F4] dark:border-gray-800 px-5 py-3">
+          <div className="flex justify-between items-end mb-3">
+            <span className="text-sm font-bold text-gray-500">총 결제금액</span>
+            <b className="text-2xl text-brand dark:text-blue-300">{grandTotal.toLocaleString()}원</b>
+          </div>
+          <div className="flex gap-2.5">
+            <button onClick={onClose} className="w-[107px] h-[51px] rounded-[14px] bg-blue-50 dark:bg-gray-800 text-brand dark:text-gray-300 font-extrabold">취소</button>
+            <button onClick={handleRegisterAll} disabled={isSubmitting || isScanning} className="flex-1 h-[51px] rounded-[14px] bg-brand text-white font-extrabold disabled:opacity-60">{isSubmitting ? '저장 중...' : '저장'}</button>
+          </div>
+        </div>
+      )}
 
       {isCameraOpen && (
         <div className="safe-overlay fixed inset-0 z-[70] bg-black flex flex-col">
@@ -597,7 +607,7 @@ export default function RegistrationPanel({
   );
 }
 
-function WishlistRegisterForm({ places, form, isSubmitting, onChange, onCancel, onSubmit }) {
+function WishlistRegisterForm({ places, form, isSubmitting, onChange, onCancel, onSubmit, suggestions, onPick }) {
   return (
     <div className="space-y-6">
       <div className="p-6 bg-blue-50/60 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/30">
@@ -659,13 +669,9 @@ function WishlistRegisterForm({ places, form, isSubmitting, onChange, onCancel, 
           </div>
         </div>
 
-        <InputGroup
-          label="필요 수량"
-          type="number"
-          placeholder="1"
-          value={form.desiredQuantity}
-          onChange={(event) => onChange('desiredQuantity', event.target.value)}
-        />
+        {!form.itemId && form.name && <div className="flex flex-wrap gap-2">{suggestions.filter(it=>it.name.includes(form.name)).slice(0,5).map(it=><button key={it.itemId} type="button" className="border rounded-xl px-3 py-2 text-sm" onClick={()=>onPick(it)}>{it.name} · {it.unit}</button>)}</div>}
+        <InputGroup label="예상 단가 (선택)" type="number" value={form.price||''} onChange={e=>onChange('price',e.target.value)} />
+        <InputGroup label="구매처 (선택)" value={form.shop||''} onChange={e=>onChange('shop',e.target.value)} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 pt-6 border-t border-gray-100 dark:border-gray-800">
@@ -689,6 +695,7 @@ function SelectGroup({ label, value, onChange, children }) {
     <div className="space-y-2">
       <label className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">{label}</label>
       <select
+        aria-label={label}
         value={value}
         onChange={onChange}
         className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-bold shadow-inner"
@@ -701,15 +708,10 @@ function SelectGroup({ label, value, onChange, children }) {
 
 function InputGroup({ label, placeholder, type = "text", value, onChange }) {
   return (
-    <div className="space-y-2">
-      <label className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">{label}</label>
-      <input 
-        type={type} 
-        placeholder={placeholder} 
-        value={value}        
-        onChange={onChange}   
-        className="w-full p-3.5 text-sm rounded-xl border border-gray-100 dark:bg-[#2A2A2A] dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all placeholder:text-gray-300 dark:placeholder:text-gray-600 font-bold shadow-inner" 
-      />
-    </div>
+    <label className="block min-w-0 text-xs font-bold text-gray-500">
+      {label}
+      <input type={type} step={type==='number'?'any':undefined} placeholder={placeholder} value={value} onChange={onChange}
+        className="mt-1.5 w-full h-12 px-3 text-[15px] font-normal rounded-[14px] border border-[#E3E8F4] bg-white text-[#14213D] dark:bg-[#2A2A2A] dark:border-gray-700 dark:text-white" />
+    </label>
   );
 }

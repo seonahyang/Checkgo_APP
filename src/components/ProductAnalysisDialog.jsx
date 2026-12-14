@@ -15,10 +15,10 @@ export default function ProductAnalysisDialog({ item, onClose }) {
   }, []);
   useEffect(() => {
     let active = true;
-    getProductAnalysis(item.productId).then(data => { if (active) setResult(data); })
+    getProductAnalysis(item.itemId).then(data => { if (active) setResult(data); })
       .catch(failure => { if (active) setError(failure.message || '분석을 불러오지 못했습니다.'); });
     return () => { active = false; };
-  }, [item.productId, retry]);
+  }, [item.itemId, retry]);
   const cards = result ? [
     ['현재 재고', `${number(result.stock)}${item.unit}`],
     ['현재 평균원가', result.stock === 0 ? '재고 없음' : `${cost(result.averageCost)}${result.averageCost == null ? '' : `/${item.unit}`}`],

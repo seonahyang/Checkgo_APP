@@ -24,14 +24,14 @@ export async function getConsumptionLedger({ month }) {
   const userId = await ledgerUser();
   const { start, end } = monthBounds(month);
   const rows = await readPages(() => supabase.from('stock_movements')
-    .select('id, moved_at, quantity, unit_cost, amount, product_id, place_id, products(name, unit, categories(name)), places(name)')
+    .select('id, moved_at, quantity, unit_cost, amount, product_id, place_id, products(name, categories(name)), unit_snapshot, places!movement_owned_place_fk(name)')
     .eq('user_id', userId).eq('movement_type', 'OUT')
     .gte('moved_at', start).lt('moved_at', end)
     .order('moved_at', { ascending: false }).order('id', { ascending: false }));
   return rows.map(row => ({
     id: row.id, occurredAt: row.moved_at, date: koreaDate(row.moved_at),
     productId: row.product_id, placeId: row.place_id,
-    name: row.products?.name || '상품 정보 없음', unit: row.products?.unit || '개',
+    name: row.products?.name || '상품 정보 없음', unit: row.unit_snapshot || '단위 미확인',
     category: row.products?.categories?.name || '미분류', place: row.places?.name || '장소 정보 없음',
     quantity: row.quantity, unitCost: row.unit_cost, amount: row.amount,
   }));
@@ -42,7 +42,7 @@ export async function getPurchaseLedger({ month, placeId = null }) {
   const { start, end } = monthBounds(month);
   const orders = await readPages(() => {
     let query = supabase.from('purchase_orders')
-    .select('id, purchased_at, total_amount, place_id, stores(name), places(name)')
+    .select('id, purchased_at, total_amount, place_id, stores(name), places!order_owned_place_fk(name)')
     .eq('user_id', userId).gte('purchased_at', start).lt('purchased_at', end)
     .order('purchased_at', { ascending: false }).order('id', { ascending: false });
     if (placeId != null) query = query.eq('place_id', placeId);
@@ -54,13 +54,13 @@ export async function getPurchaseLedger({ month, placeId = null }) {
   for (let offset = 0; offset < orders.length; offset += 100) {
     const ids = orders.slice(offset, offset + 100).map(order => order.id);
     const items = await readPages(() => supabase.from('purchase_order_items')
-      .select('id, purchase_order_id, product_id, quantity, unit_price, line_total, products(name, unit)')
+      .select('id, purchase_order_id, product_id, quantity, unit_price, line_total, purchase_unit, brand, products(name)')
       .eq('user_id', userId).in('purchase_order_id', ids).order('id'));
     for (const item of items) {
       if (!itemsByOrder.has(item.purchase_order_id)) itemsByOrder.set(item.purchase_order_id, []);
       itemsByOrder.get(item.purchase_order_id).push({
         id: item.id, productId: item.product_id, name: item.products?.name || '상품 정보 없음',
-        unit: item.products?.unit || '개', quantity: item.quantity,
+        unit: item.purchase_unit || '단위 미확인', quantity: item.quantity,
         unitCost: item.unit_price, amount: item.line_total,
       });
     }

@@ -27,6 +27,7 @@ dist-ssr
 .env
 
 # Local verification artifacts and credentials
+/supabase/.temp/
 .playwright-mcp/
 .env.*
 !.env.example
@@ -43,3 +44,8 @@ dist-ssr
 # Duplicate generated Capacitor config copies (keep local, do not commit)
 /ios/App/App/config 2.xml
 /android/app/src/main/res/xml/config 2.xml
+
+# Local evidence, operational snapshots and packaged builds
+/artifacts/
+/supabase/review/
+/dist-presentation.local/

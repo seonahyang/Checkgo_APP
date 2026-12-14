@@ -1,3 +1,5 @@
+import { showToast } from './components/toast.js';
+import { toPurchaseDraft } from './services/stockRules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { Settings, Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee } from 'lucide-react';
 
@@ -7,31 +9,28 @@ import LoginPage from './auth/LoginPage';
 import SignupPage from './auth/SignupPage';
 import ProfilePage from './pages/ProfilePage';
 import Layout from './components/Layout';
+import StockPage from './pages/StockPage';
 import DashboardPage from './pages/DashboardPage';
 import WishlistPage from './pages/WishlistPage';
 import PlaceSelectPage from './pages/PlaceSelectPage';
-import GroceryPage from './pages/GroceryPage';
-import EssentialsPage from './pages/DailySuppliesPage';
-import CosmeticsPage from './pages/CosmeticsPage';
-import LowStockPage from './LowStockPage';
+import LowStockPage from './pages/LowStockPage';
 import LedgerPage from './pages/LedgerPage';
-import { consumeInventoryItem, deleteInventoryItems, fetchInventory, updateInventoryItem } from './services/inventoryService';
+import { consumeInventoryItem, deleteInventoryItems, fetchInventory, updateInventoryItem, changeBaseUnit } from './services/inventoryService';
 import { addWishlistItem } from './services/wishlistService';
 
-import { createPlace, fetchPlaces } from './services/placeService.js';
+import { createPlace, fetchPlaces, updatePlace, deletePlace } from './services/placeService.js';
 
 const decoratePlace = (place) => {
   let appearance = {};
   try {
     appearance = JSON.parse(localStorage.getItem(`checkgo:placeAppearance:${place.user_id}:${place.id}`)) || {};
   } catch { /* Browser preferences are optional; DB places still load. */ }
-  const Icon = { Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }[appearance.iconKey]
+  const Icon = { Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }[place.icon_key || appearance.iconKey]
     || { home: Home, dorm: School, office: Briefcase }[place.place_type] || Building2;
-  const colors = ['bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500'];
-  const defaultColor = { home: 'bg-blue-500', dorm: 'bg-green-500', office: 'bg-violet-500' }[place.place_type]
-    || { 집: 'bg-blue-500', 기숙사: 'bg-green-500', 회사: 'bg-violet-500' }[place.name]
-    || 'bg-blue-500';
-  return { ...place, color: colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
+  const colors = ['bg-blue-600', 'bg-blue-500', 'bg-green-500', 'bg-violet-500', 'bg-red-500', 'bg-orange-500', 'bg-pink-500', 'bg-yellow-500', 'bg-teal-500'];
+  const defaultColor = 'bg-blue-600';
+  const iconKey = Object.entries({ Home, School, Briefcase, Building2, TreePine, Car, Heart, Star, Coffee }).find(([, value]) => value === Icon)?.[0];
+  return { ...place, iconKey, color: colors.includes(place.color) ? place.color : colors.includes(appearance.color) ? appearance.color : defaultColor, isShared: false, icon: <Icon size={40} />, smallIcon: <Icon size={18} /> };
 };
 
 
@@ -75,6 +74,7 @@ export default function App() {
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
   const [inventory, setInventory] = useState([]);
   const [inventoryError, setInventoryError] = useState('');
+  const [registerDrafts, setRegisterDrafts] = useState(null);
   const [wishlistRefreshKey, setWishlistRefreshKey] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const currentUserIdRef = useRef(null);
@@ -111,6 +111,12 @@ export default function App() {
     const acceptSession = (session) => {
       if (!active) return;
       const id = session?.user?.id || null;
+      // 로그아웃 상태가 되면 마지막 선택 장소를 지워, 다시 로그인할 때 장소 선택부터 시작한다.
+      if (!id) {
+        Object.keys(localStorage)
+          .filter(key => key.startsWith('checkgo:selectedPlace:'))
+          .forEach(key => localStorage.removeItem(key));
+      }
       if (currentUserIdRef.current !== id) {
         currentUserIdRef.current = id;
         setAuthUserId(id);
@@ -144,7 +150,7 @@ export default function App() {
       if (!active || currentUserIdRef.current !== authUserId) return;
       const nextPlaces = rows.map(decoratePlace);
       const savedId = localStorage.getItem(`checkgo:selectedPlace:${authUserId}`);
-      const restored = nextPlaces.find(place => String(place.id) === savedId) || null;
+      const restored = nextPlaces.find(place => String(place.id) === savedId && !place.hidden_at) || null;
       setPlaces(nextPlaces);
       setPlacesUserId(authUserId);
       setPlacesError('');
@@ -159,11 +165,14 @@ export default function App() {
     return () => { active = false; };
   }, [authUserId, placesReload]);
 
+  const selectedPlaceRef=useRef(null);
+  useEffect(()=>{selectedPlaceRef.current=selectedPlace?.id;},[selectedPlace]);
   const loadInventory = async (place = selectedPlace) => {
+    const expectedUser=currentUserIdRef.current;
     try {
       setInventoryError('');
       const data = place ? await fetchInventory(place) : [];
-      setInventory(data);
+      if(expectedUser===currentUserIdRef.current && place?.id===selectedPlaceRef.current) setInventory(data);
     } catch (error) {
       console.error('재고 불러오기 실패:', error);
       setInventoryError(`재고 데이터를 불러오지 못했습니다. ${error.message || ''}`);
@@ -171,7 +180,7 @@ export default function App() {
   };
 
   const handleAddInventoryItemToWishlist = async (item) => {
-    if (!item.placeId || !item.productId) {
+    if (!item.placeId || !item.itemId) {
       alert('위시리스트에 추가할 상품 정보를 찾지 못했습니다.');
       return;
     }
@@ -179,14 +188,14 @@ export default function App() {
     try {
       await addWishlistItem({
         placeId: item.placeId,
-        productId: item.productId,
-        desiredQuantity: 1,
+        itemId: item.itemId, brand: item.brand, name: item.name, price: item.latestUnitPrice, shop: item.shop,
       });
       setWishlistRefreshKey(prev => prev + 1);
-      alert('위시리스트에 추가했습니다!');
+      showToast('위시에 담겼습니다');
     } catch (error) {
       console.error('위시리스트 추가 실패:', error);
       alert(`위시리스트 추가 중 오류가 발생했습니다.\n${error.message || ''}`);
+      throw error;
     }
   };
 
@@ -198,7 +207,7 @@ export default function App() {
         selectedPlace,
       });
       setInventory(nextInventory);
-      alert('상품 정보를 수정했습니다!');
+      showToast('상품 정보를 수정했어요');
     } catch (error) {
       console.error('상품 수정 실패:', error);
       alert(`상품 수정 중 오류가 발생했습니다.\n${error.message || ''}`);
@@ -226,9 +235,10 @@ export default function App() {
       await consumeInventoryItem({ item, amount });
       setLedgerRefreshKey(key => key + 1);
       await loadInventory();
-      alert(`${amount}${item.unit || '개'} 사용을 기록했습니다.`);
+      showToast(`${amount}${item.unit || '개'} 사용을 기록했어요`);
     } catch (error) {
       alert(error.message || '사용 처리에 실패했습니다.');
+      throw error;
     } finally {
       consumingIds.current.delete(item.id);
     }
@@ -322,6 +332,21 @@ export default function App() {
         setView={setView}
         PLACES={places}
         addPlace={addPlace}
+        updatePlace={async (place, changes) => {
+          const result = await updatePlace({ id:place.id, ...changes });
+          setPlaces(prev => prev.map(p => p.id===result.id ? decoratePlace(result) : p));
+          if (selectedPlace?.id===result.id) {
+            setSelectedPlace(result.hidden_at ? null : decoratePlace(result));
+            if(result.hidden_at) setInventory([]);
+          }
+          setLedgerRefreshKey(v=>v+1);
+        }}
+        deletePlace={async place => {
+          await deletePlace({id:place.id,confirmedName:place.name});
+          setPlaces(prev=>prev.filter(p=>p.id!==place.id));
+          if(selectedPlace?.id===place.id){setSelectedPlace(null);setInventory([]);}
+          setLedgerRefreshKey(v=>v+1);setWishlistRefreshKey(v=>v+1);
+        }}
         loading={placesUserId !== authUserId}
         error={placesError}
         onRetry={() => setPlacesReload(value => value + 1)}
@@ -335,7 +360,7 @@ export default function App() {
     navigateTo,
     selectedPlace,
     setSelectedPlace,
-    places: places,
+    places: places.filter(p=>!p.hidden_at),
     isDarkMode,
     setIsDarkMode,
     isSidePanelOpen,
@@ -343,11 +368,15 @@ export default function App() {
     searchQuery,
     setSearchQuery,
     currentCategory,
+    inventory,
     onInventoryCreated: async (place) => {
       setLedgerRefreshKey(key => key + 1);
+      setWishlistRefreshKey(key=>key+1);
       await loadInventory(place);
     },
     onWishlistCreated: () => setWishlistRefreshKey(prev => prev + 1),
+    registerDrafts,
+    onDraftsUsed: () => setRegisterDrafts(null),
     onLogout: handleLogout
   };
 
@@ -357,9 +386,12 @@ export default function App() {
       <Layout {...layoutProps}>
         <DashboardPage 
           refreshKey={ledgerRefreshKey}
+          inventoryError={inventoryError}
           inventory={inventory}
           currentCategory={currentCategory}
-          selectedPlace={selectedPlace} setView={setView} />
+          selectedPlace={selectedPlace} setView={setView}
+          navigateTo={navigateTo}
+          onRegisterItems={items => { setRegisterDrafts(items.map(toPurchaseDraft)); setIsSidePanelOpen(true); }} />
       </Layout>
     );
   }
@@ -367,39 +399,18 @@ export default function App() {
   if (view === 'list') {
     return (
       <Layout {...layoutProps}>
-        {currentCategory === '식료품' && (
-          <GroceryPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
-        {currentCategory === '생필품' && (
-          <EssentialsPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
-        {currentCategory === '화장품' && (
-          <CosmeticsPage
-            inventory={inventory}
-            inventoryError={inventoryError}
-            setIsSidePanelOpen={setIsSidePanelOpen}
-            onAddWishlist={handleAddInventoryItemToWishlist}
-            onUpdateItem={handleUpdateInventoryItem}
-            onConsumeItem={handleConsumeInventoryItem}
-            onDeleteItems={handleDeleteInventoryItems}
-          />
-        )}
+        <StockPage
+          inventory={inventory}
+          inventoryError={inventoryError}
+          currentCategory={currentCategory}
+          navigateTo={navigateTo}
+          onRegister={() => setIsSidePanelOpen(true)}
+          onAddWishlist={handleAddInventoryItemToWishlist}
+          onUpdateItem={handleUpdateInventoryItem}
+          onConsumeItem={handleConsumeInventoryItem}
+          onDeleteItems={handleDeleteInventoryItems}
+          onChangeUnit={async input=>{await changeBaseUnit(input);setLedgerRefreshKey(v=>v+1);await loadInventory();}}
+        />
       </Layout>
     );
   }
@@ -414,6 +425,7 @@ export default function App() {
         <WishlistPage
           PLACES={places}
           wishlistRefreshKey={wishlistRefreshKey}
+          onAdd={() => setIsSidePanelOpen(true)}
         />
       </Layout>
     );
@@ -431,7 +443,8 @@ export default function App() {
   if (view === 'low-stock') {
     return (
       <Layout {...layoutProps}>
-        <LowStockPage setView={setView} />
+        <LowStockPage selectedPlace={selectedPlace} places={places.filter(p=>!p.hidden_at)} refreshKey={ledgerRefreshKey} onChanged={async()=>{setLedgerRefreshKey(v=>v+1);await loadInventory();}}
+          onWishlistCreated={() => setWishlistRefreshKey(prev => prev + 1)} />
       </Layout>
     );
   }

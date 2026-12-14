@@ -5,7 +5,11 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'ios', 'android']),
+  globalIgnores(['dist', 'backend/dist/**', 'ios', 'android']),
+  {
+    files: ['tests/browser/*.js'],
+    languageOptions: { globals: { Buffer: 'readonly' } },
+  },
   {
     files: ['**/*.{js,jsx}'],
     extends: [

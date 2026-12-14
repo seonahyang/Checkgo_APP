@@ -1,30 +1,12 @@
 import { supabase } from '../supabaseClient';
-import { analyzeProduct } from './productAnalysisMath.js';
-
-async function readAll(query) {
-  const rows = [];
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await query().range(offset, offset + 499);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < 500) return rows;
-  }
-}
-
-export async function getProductAnalysis(productId) {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  if (!user) throw new Error('로그인이 필요합니다.');
-  if (!productId) throw new Error('상품 정보가 없습니다.');
-  const [inventories, purchases, movements] = await Promise.all([
-    readAll(() => supabase.from('inventories')
-      .select('id,current_quantity,average_unit_cost,places(name)')
-      .eq('user_id', user.id).eq('product_id', productId).order('id')),
-    readAll(() => supabase.from('purchase_order_items')
-      .select('id,purchase_order_id,quantity,line_total,purchase_orders(purchased_at,stores(name))')
-      .eq('user_id', user.id).eq('product_id', productId).order('id')),
-    readAll(() => supabase.from('stock_movements').select('id,moved_at')
-      .eq('user_id', user.id).eq('product_id', productId).eq('movement_type', 'OUT').order('id')),
-  ]);
-  return analyzeProduct({ inventories, purchases, movements });
+import { policy,currentUser,readPages } from './policyClient.js';
+export async function getProductAnalysis(itemId){
+  const user=await currentUser();
+  const [data,inventories]=await Promise.all([policy.productAnalysis(itemId),readPages(()=>supabase.from('inventories')
+    .select('id,current_quantity,average_unit_cost,places!inventory_owned_place_fk(name)')
+    .eq('user_id',user.id).eq('item_id',itemId).is('retired_at',null).order('id'))]);
+  const normalize=line=>line?{...line,unitCost:line.line_total==null?null:Number(line.line_total)/Number(line.normalized_quantity),purchase_orders:{purchased_at:line.purchased_at,stores:{name:line.store_name}}}:null;
+  return {...data,stock:Number(data.stock),averageCost:data.average_unit_cost,averagePurchasePrice:data.average_purchase_price,
+    latest:normalize(data.latest),cheapest:normalize(data.cheapest),purchaseCount:data.purchase_count,usageCount:data.usage_count,
+    unknownCost:inventories.some(i=>Number(i.current_quantity)>0&&i.average_unit_cost==null),inventories};
 }
