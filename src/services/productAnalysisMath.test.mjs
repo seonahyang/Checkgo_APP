@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeProduct } from './productAnalysisMath.js';
+import { analyzeProduct, analysisIntervals } from './productAnalysisMath.js';
 const purchase = (id, quantity, line_total, date) => ({ id, purchase_order_id: id, quantity, line_total, purchase_orders: { purchased_at: date } });
 test('개당 단가·주문 횟수·전체 장소 가중원가·한국 날짜 간격', () => {
   const result = analyzeProduct({
@@ -23,4 +23,15 @@ test('미확인 원가와 0원, 같은 날 OUT, 주문 중복을 구분한다', 
   assert.equal(result.purchaseCount, 1);
   assert.equal(result.averageUsageDays, 0);
   assert.equal(analyzeProduct({inventories:[],purchases:[],movements:[]}).averageUsageDays, null);
+});
+
+test('한국 날짜 기준 구매일 중복 제거, 소비는 같은 날도 포함', () => {
+  const dates = ['12-09','10-02','11-13','11-02','10-13','11-26'];
+  const orders = dates.map((day,i) => purchase(i,1,100,'2026-' + day + 'T11:00:00+09:00'));
+  const duplicate = purchase(9,1,100,'2026-10-01T15:00:00Z');
+  const uses = ['10-04','10-16','11-07','11-30','12-13'].map(day => ({ moved_at: '2026-' + day }));
+  assert.deepEqual(analysisIntervals([...orders, duplicate], uses), { averagePurchaseDays: 13.6, averageUsageDays: 17.5 });
+  assert.equal(analysisIntervals([duplicate, orders[1]], []).averagePurchaseDays, null);
+  assert.equal(analysisIntervals([], []).averagePurchaseDays, null);
+  assert.equal(analysisIntervals([], [uses[0],uses[0]]).averageUsageDays, 0);
 });

@@ -11,9 +11,6 @@ export function analyzeProduct({ inventories, purchases, movements }) {
     unitCost: row.line_total == null || Number(row.quantity) <= 0 ? null : Number(row.line_total) / Number(row.quantity),
   })).sort((a, b) => (b.purchase_orders?.purchased_at || '').localeCompare(a.purchase_orders?.purchased_at || '') || Number(b.id) - Number(a.id));
   const cheapest = priced.filter(row => row.unitCost != null).reduce((best, row) => !best || row.unitCost < best.unitCost ? row : best, null);
-  const dates = movements.map(row => Date.parse(`${koreaDate(row.moved_at)}T00:00:00Z`)).sort((a, b) => a - b);
-  let interval = 0;
-  for (let i = 1; i < dates.length; i++) interval += (dates[i] - dates[i - 1]) / 86400000;
   const pricedRows = priced.filter(row => row.unitCost != null);
   const pricedQuantity = pricedRows.reduce((sum, row) => sum + Number(row.quantity), 0);
   return {
@@ -22,8 +19,25 @@ export function analyzeProduct({ inventories, purchases, movements }) {
     purchaseCount: new Set(purchases.map(row => row.purchase_order_id)).size,
     usageCount: movements.length,
     latest: priced[0] || null, cheapest,
-    averageUsageDays: dates.length < 2 ? null : interval / (dates.length - 1),
+    ...analysisIntervals(purchases, movements),
     unknownPriceCount: priced.filter(row => row.unitCost == null).length,
     inventories,
+  };
+}
+
+// The consecutive calendar gaps sum to the span between first and last day.
+function averageGap(days) {
+  if (days.length < 2) return null;
+  days.sort();
+  const span = Date.parse(days.at(-1)) - Date.parse(days[0]);
+  return span / 86400000 / (days.length - 1);
+}
+
+export function analysisIntervals(purchases, movements) {
+  const purchaseDays = purchases.map(row => row.purchase_orders?.purchased_at).filter(Boolean).map(koreaDate);
+  const usageDays = movements.map(row => row.moved_at).filter(Boolean).map(koreaDate);
+  return {
+    averagePurchaseDays: averageGap([...new Set(purchaseDays)]),
+    averageUsageDays: averageGap(usageDays),
   };
 }

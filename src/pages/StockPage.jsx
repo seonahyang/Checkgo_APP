@@ -137,9 +137,12 @@ function Detail({ item, onClose, onUpdateItem, onDeleteItems, onChangeUnit }) {
     );
   }
 
+  const period = days => days == null ? '데이터 부족' : `${Number(days.toFixed(1))}일`;
   const cards = data && [
     ['현재 재고', `${item.quantity}${item.unit}`],
     ['현재 평균원가', won(item.averageUnitCost)],
+    ['평균 사용 주기', period(data.averageUsageDays)],
+    ['평균 구매 주기', period(data.averagePurchaseDays)],
     ['최근 구매 단가', won(data.latest?.unitCost)],
     ['총 사용횟수', `${data.usageCount}회`],
     ['총 구매횟수', `${data.purchaseCount}회`],
@@ -162,6 +165,7 @@ function Detail({ item, onClose, onUpdateItem, onDeleteItems, onChangeUnit }) {
               </div>
             ))}
           </dl>
+          <p className="mt-3 text-xs leading-5 text-gray-500 dark:text-gray-400">주기는 전체 장소의 한국 날짜 기준입니다. 같은 날 구매는 한 번으로 묶고, 소비는 건별로 계산합니다.</p>
           <h3 className={heading}>장소별 재고</h3>
           {data.inventories.map(entry => <div key={entry.id} className={row}><span className="text-gray-500">{entry.places?.name || '장소 정보 없음'}</span><b>{Number(entry.current_quantity)}{item.unit}</b></div>)}
           <h3 className={heading}>구매 정보</h3>
