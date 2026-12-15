@@ -13,9 +13,9 @@ import {
   fetchWishlistPlaces,
 } from '../services/wishlistService';
 
-// 발표 후 true로 바꾸면 웹에서도 기존 영수증 영역을 표시합니다.
-const SHOW_WEB_RECEIPT_ENTRY = false;
-const showReceiptEntry = SHOW_WEB_RECEIPT_ENTRY || Capacitor.isNativePlatform();
+// 발표 후 false로 바꾸면 웹과 Android에서 기존 영수증 영역을 다시 표시합니다.
+const HIDE_RECEIPT_FOR_PRESENTATION = true;
+const showReceiptEntry = !HIDE_RECEIPT_FOR_PRESENTATION || Capacitor.getPlatform() === 'ios';
 
 export default function RegistrationPanel({ 
   isOpen, 
