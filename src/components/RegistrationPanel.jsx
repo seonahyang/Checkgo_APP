@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { X, Camera, Plus } from 'lucide-react';
 import { showToast } from './toast.js';
 import { uploadReceipt } from '../receipt/receipt';
@@ -11,6 +12,10 @@ import {
   addNewProductWishlistItem,
   fetchWishlistPlaces,
 } from '../services/wishlistService';
+
+// 발표 후 true로 바꾸면 웹에서도 기존 영수증 영역을 표시합니다.
+const SHOW_WEB_RECEIPT_ENTRY = false;
+const showReceiptEntry = SHOW_WEB_RECEIPT_ENTRY || Capacitor.isNativePlatform();
 
 export default function RegistrationPanel({ 
   isOpen, 
@@ -458,21 +463,24 @@ export default function RegistrationPanel({
           />
         ) : (
           <>
-        
-        <input type="file" accept="image/*" className="hidden" ref={receiptInputRef} onChange={handleReceiptUpload} />
+        {showReceiptEntry && (
+          <>
+            <input type="file" accept="image/*" className="hidden" ref={receiptInputRef} onChange={handleReceiptUpload} />
 
-        <div className="rounded-[20px] border border-[#E3E8F4] dark:border-gray-800 p-5 text-center">
-          <Camera size={32} className="mx-auto text-brand dark:text-blue-300" />
-          <p className="font-extrabold mt-2 mb-3.5">{isScanning ? 'AI가 영수증을 분석 중입니다...' : '영수증으로 한 번에 등록'}</p>
-          <div className="flex gap-2.5">
-            <button type="button" onClick={handleCameraClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-brand text-white font-bold disabled:opacity-60">바로 촬영</button>
-            <button type="button" onClick={handleOcrClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-blue-50 dark:bg-[#252B3D] text-brand dark:text-blue-300 font-bold disabled:opacity-60">갤러리</button>
-          </div>
-          <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-gray-500">
-            <input type="checkbox" disabled checked={autoRegister} onChange={(event) => setAutoRegister(event.target.checked)} className="w-4 h-4 accent-blue-600" />
-            분석 후 자동 등록
-          </label>
-        </div>
+            <div className="rounded-[20px] border border-[#E3E8F4] dark:border-gray-800 p-5 text-center">
+              <Camera size={32} className="mx-auto text-brand dark:text-blue-300" />
+              <p className="font-extrabold mt-2 mb-3.5">{isScanning ? 'AI가 영수증을 분석 중입니다...' : '영수증으로 한 번에 등록'}</p>
+              <div className="flex gap-2.5">
+                <button type="button" onClick={handleCameraClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-brand text-white font-bold disabled:opacity-60">바로 촬영</button>
+                <button type="button" onClick={handleOcrClick} disabled title="OCR은 이번 작업 범위에서 제외됩니다" className="flex-1 h-12 rounded-[14px] bg-blue-50 dark:bg-[#252B3D] text-brand dark:text-blue-300 font-bold disabled:opacity-60">갤러리</button>
+              </div>
+              <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-gray-500">
+                <input type="checkbox" disabled checked={autoRegister} onChange={(event) => setAutoRegister(event.target.checked)} className="w-4 h-4 accent-blue-600" />
+                분석 후 자동 등록
+              </label>
+            </div>
+          </>
+        )}
 
         <b className="block">직접 입력</b>{formError&&<p role="alert" className="text-sm text-red-600">{formError}</p>}
 
@@ -581,7 +589,7 @@ export default function RegistrationPanel({
         </div>
       )}
 
-      {isCameraOpen && (
+      {showReceiptEntry && isCameraOpen && (
         <div className="safe-overlay fixed inset-0 z-[70] bg-black flex flex-col">
           <div className="flex items-center justify-between px-5 py-4 text-white">
             <div>
